@@ -18,7 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p dl && gh release download -D dl
+          mkdir -p dl && gh release download -p '*' -D dl
           cat dl/*.iso* > usb.img && rm dl/*.iso*
           (cd dl && echo "$(cut -d' ' -f1 SHA256.txt)  ../usb.img" | sha256sum -c)
       - name: Sanal makinede dene
