@@ -10,11 +10,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Yer aç
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc && df -h /
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - name: Derle
         run: |
           docker run --rm --privileged -v "$PWD":/repo archlinux:latest bash -c \
-            'pacman -Syu --noconfirm archiso && bash /repo/derle.sh'
+            'pacman -Syu --noconfirm archiso ollama && bash /repo/derle.sh'
           sudo chown -R "$USER" out
           ls -lh out
       # Release dosyası en fazla 2 GB olabilir; büyükse parçalara böl

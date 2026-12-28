@@ -59,7 +59,7 @@ def model_oku():
                     return s.split("=", 1)[1].strip().strip("\"'")
     except OSError:
         pass
-    return "qwen3.5:2b"
+    return "huihui_ai/qwen3.5-abliterated:2b"
 
 
 def istek(yol, veri=None, sure=900):
@@ -72,7 +72,7 @@ def bekle():
     for i in range(30):
         try:
             with istek("/api/tags", sure=3) as c:
-                return [m["name"] for m in json.load(c)["models"]]
+                return [m["name"].lower() for m in json.load(c)["models"]]
         except (OSError, ValueError):
             if i == 0:
                 print("Yapay zeka servisi başlatılıyor...")
@@ -161,7 +161,7 @@ def tur(model, gecmis):
 def main():
     model = model_oku()
     varlar = bekle()
-    if model not in varlar and model + ":latest" not in varlar:
+    if not {model.lower(), model.lower() + ":latest"} & set(varlar):
         indir(model)
     print(f"{M}AI hazır ({model}). Ne yapayım? Çıkmak için: çık, baştan başlamak için: yeni{N}")
     gecmis = [{"role": "system", "content": SISTEM}]

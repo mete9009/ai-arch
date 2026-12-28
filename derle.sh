@@ -90,5 +90,19 @@ APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% %KERNEL_PAR
 P
 
 [[ -n "${SADECE_PROFIL:-}" ]] && { echo "Profil hazır: $profil"; exit 0; }
+
+# Modeli ISO'nun içine göm: sistem internetsiz de çalışır
+model="$(sed -n 's/^MODEL=//p' "$repo/airootfs/etc/ai/ayar.conf")"
+export OLLAMA_MODELS="$profil/airootfs/var/lib/ai-modeller" OLLAMA_HOST=127.0.0.1:11500 HOME=/root
+mkdir -p "$OLLAMA_MODELS"
+ollama serve >/tmp/ollama.log 2>&1 &
+sunucu=$!
+for _ in $(seq 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done
+ollama pull "$model" >/tmp/pull.log 2>&1 || { tail -c 2000 /tmp/pull.log /tmp/ollama.log >&2; exit 1; }
+ollama list
+kill "$sunucu"; wait "$sunucu" || true
+chmod -R a+rX "$OLLAMA_MODELS"
+du -sh "$OLLAMA_MODELS"
+
 mkdir -p "$cikti"
 mkarchiso -v -r -w /tmp/archiso-is -o "$cikti" "$profil"
