@@ -54,9 +54,8 @@ time.sleep(9); v.foto("1-menu"); time.sleep(80); v.foto("2-masaustu"); time.slee
 v.tus("selam\n"); time.sleep(75); v.foto("3-ai-selam"); v.kapat()
 
 yaz("== 2. Komut denemeleri")
-subprocess.run(["xorriso", "-osirrox", "on", "-indev", USB, "-extract", "/arch/boot/x86_64", "cek", "-extract", "/boot", "cek/boot"], capture_output=True)
-subprocess.run(["chmod", "-R", "u+rwX", "cek"])
-uuid = next(f[:-5] for f in os.listdir("cek/boot") if f.endswith(".uuid"))
+subprocess.run("mkdir -p bag cek && sudo mount -o loop,ro -t iso9660 usb.img bag && cp bag/arch/boot/x86_64/*linux* cek/ && ls bag/boot > cek/liste && sudo umount bag", shell=True, check=True)
+uuid = next(f[:-5] for f in open("cek/liste").read().split() if f.endswith(".uuid"))
 opt = f"archisobasedir=arch archisosearchuuid={uuid} copytoram=n cow_spacesize=4G"
 v = Makine("komut", ["-kernel", "cek/vmlinuz-linux", "-initrd", "cek/initramfs-linux.img", "-append", opt + " systemd.debug_shell=ttyS0"])
 time.sleep(70); v.s.sendall(b"\n"); time.sleep(2)
