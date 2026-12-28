@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# USB'nin boş kalan kısmında kalıcı alan açar. Sadece sistemin açıldığı USB'ye dokunur.
+set -euo pipefail
+dur() { echo "HATA: $*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || dur "sudo ile çalıştır: sudo kalici-kur"
+[[ ! -e /dev/disk/by-label/AIKALICI ]] || dur "Kalıcı alan zaten var. Yeniden başlatıp menüden 'AI Arch (kalici)' seç."
+
+kaynak="$(findmnt -no SOURCE /run/archiso/bootmnt)" || dur "Açılış USB'si bulunamadı."
+ust="$(lsblk -ndo PKNAME "$kaynak")"
+disk="${kaynak}"; [[ -n "$ust" ]] && disk="/dev/$ust"
+[[ "$(lsblk -ndo TYPE "$disk")" == disk ]] || dur "$disk bir disk değil."
+[[ "$(lsblk -ndo TRAN "$disk")" == usb || "$(lsblk -ndo RM "$disk" | tr -d ' ')" == 1 ]] || dur "$disk USB'ye benzemiyor, dokunmuyorum."
+[[ "$(blkid -s LABEL -o value "$kaynak")" == AIARCH ]] || dur "$disk üzerinde AI Arch yok."
+# Taze yazılmış ISO: sistem (1), açılış (2) ve bazen 1 MB'tan küçük bir dolgu bölümü (3)
+while read -r tur no boyut; do
+  [[ "$tur" == part ]] || continue
+  (( no <= 2 || (no == 3 && boyut < 1048576) )) || dur "$disk üzerinde beklenmeyen bölümler var, dokunmuyorum."
+done < <(lsblk -bnro TYPE,PARTN,SIZE "$disk")
+
+echo "Kalıcı alan şu USB'nin boş kısmında açılacak:"
+lsblk -do NAME,SIZE,MODEL,TRAN "$disk"
+read -rp "Devam etmek için EVET yaz: " cevap
+[[ "$cevap" == EVET ]] || dur "İptal edildi."
+
+bolumler() { lsblk -nrpo NAME,TYPE "$disk" | awk '$2=="part"{print $1}' | sort; }
+once="$(bolumler)"
+echo 'type=L' | sfdisk --append --force --no-reread --no-tell-kernel "$disk" >/dev/null
+partx -a "$disk" 2>/dev/null || true
+udevadm settle || true
+yeni="$(comm -13 <(echo "$once") <(bolumler))"
+[[ -b "$yeni" && "$(wc -l <<<"$yeni")" -eq 1 ]] || dur "Yeni bölüm görünmedi. Yeniden başlatıp tekrar dene."
+mkfs.ext4 -q -F -L AIKALICI -m 1 "$yeni"
+
+# Bundan sonra menüde kalıcı mod kendiliğinden seçilsin
+esp="$(lsblk -nrpo NAME,PARTTYPE "$disk" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')"
+gecici="$(mktemp -d)"
+if [[ -n "$esp" ]] && mount "$esp" "$gecici" 2>/dev/null; then
+  if [[ -f "$gecici/loader/loader.conf" ]]; then
+    sed -i 's/^default .*/default 02-aiarch-kalici.conf/' "$gecici/loader/loader.conf"
+  fi
+  umount "$gecici"
+fi
+rmdir "$gecici"
+sync
+echo "Tamam. Yeniden başlat ve menüden 'AI Arch (kalici)' seç. Artık ayarların ve model silinmez."

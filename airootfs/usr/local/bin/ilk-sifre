@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Kalıcı modda ilk açılışta şifre belirletir; sonra otomatik girişi ve şifresiz sudo'yu kapatır.
+set -euo pipefail
+grep -q 'cow_label=' /proc/cmdline || exit 0
+k=kullanici
+[[ "$(sudo -n passwd -S "$k" 2>/dev/null | awk '{print $2}')" == NP ]] || exit 0
+clear
+echo "Hoş geldin! Bu USB sana ait olsun: '$k' hesabı için bir şifre belirle."
+echo "(Yazarken ekranda görünmez.)"
+until sudo passwd "$k"; do echo "Olmadı, tekrar dene."; done
+sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf >/dev/null <<G
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/agetty --noreset --noclear --skip-login --login-options '-p -- $k' - \${TERM}
+G
+gecici="$(mktemp)"
+echo "$k ALL=(ALL:ALL) ALL" > "$gecici"
+sudo visudo -cqf "$gecici"
+sudo install -m 440 -o root -g root "$gecici" "/etc/sudoers.d/$k"
+rm -f "$gecici"
+echo "Tamam. Bundan sonra açılışta ve yönetici işlemlerinde bu şifre sorulacak."
+sleep 2

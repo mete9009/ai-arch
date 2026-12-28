@@ -1,0 +1,32 @@
+name: ISO derle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yer aç
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc && df -h /
+      - name: Derle
+        run: |
+          docker run --rm --privileged -v "$PWD":/repo archlinux:latest bash -c \
+            'pacman -Syu --noconfirm archiso && bash /repo/derle.sh'
+          sudo chown -R "$USER" out
+          ls -lh out
+      # Release dosyası en fazla 2 GB olabilir; büyükse parçalara böl
+      - name: Paketle
+        run: |
+          cd out
+          sha256sum *.iso > SHA256.txt
+          if [ "$(stat -c %s *.iso)" -gt 2000000000 ]; then
+            split -b 1900M -d *.iso "$(ls *.iso).parca" && rm *.iso
+          fi
+          ls -lh
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "iso-${{ github.run_number }}" out/* --title "AI Arch ${{ github.run_number }}" --notes "USB'ye yazılacak ISO"

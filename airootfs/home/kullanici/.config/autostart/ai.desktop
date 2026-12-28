@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=AI
+Exec=xfce4-terminal --title=AI --geometry=100x32 -x ai

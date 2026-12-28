@@ -1,0 +1,6 @@
+root:x:0:root
+wheel:x:998:kullanici
+video:x:985:kullanici
+audio:x:995:kullanici
+storage:x:988:kullanici
+kullanici:x:1000:
