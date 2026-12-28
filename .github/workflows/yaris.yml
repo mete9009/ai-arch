@@ -1,0 +1,24 @@
+name: Model yarışı
+on:
+  workflow_dispatch:
+    inputs:
+      modeller:
+        default: "huihui_ai/qwen3.5-abliterated:2b huihui_ai/qwen3.5-abliterated:4b"
+permissions:
+  contents: read
+jobs:
+  yaris:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yarıştır
+        env:
+          MODELLER: ${{ inputs.modeller }}
+        run: |
+          docker run --rm -e MODELLER -v "$PWD":/repo:ro archlinux:latest bash -c '
+            pacman -Syu --noconfirm python ollama sudo which >/dev/null 2>&1
+            export PYTHONDONTWRITEBYTECODE=1 OLLAMA_CONTEXT_LENGTH=8192
+            ollama serve >/tmp/o.log 2>&1 & sleep 5
+            for m in $MODELLER; do ollama pull "$m" >/dev/null 2>&1 || echo "INMEDI $m"; done
+            ollama list; python /repo/test/yaris.py $MODELLER'

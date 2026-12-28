@@ -32,7 +32,7 @@ yeni="$(comm -13 <(echo "$once") <(bolumler))"
 mkfs.ext4 -q -F -L AIKALICI -m 1 "$yeni"
 
 # Bundan sonra menüde kalıcı mod kendiliğinden seçilsin
-esp="$(lsblk -nrpo NAME,PARTTYPE "$disk" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')"
+esp="$(lsblk -nrpo NAME,PARTTYPE "$disk" | awk '$2=="0xef" || $2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')"
 gecici="$(mktemp -d)"
 if [[ -n "$esp" ]] && mount "$esp" "$gecici" 2>/dev/null; then
   if [[ -f "$gecici/loader/loader.conf" ]]; then

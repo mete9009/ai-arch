@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = xfdesktop
+Target = xfce4-panel
+
+[Action]
+Description = ai-arch gorunumu uygulaniyor...
+When = PostTransaction
+Exec = /bin/sh /usr/share/ai-arch/giydir.sh

@@ -47,6 +47,7 @@ pipewire
 pipewire-alsa
 pipewire-pulse
 wireplumber
+rtkit
 pavucontrol
 alsa-utils
 # Masaustu

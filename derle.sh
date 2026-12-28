@@ -26,7 +26,10 @@ cp -r "$repo/airootfs/." "$profil/airootfs/"
 grep -vE '^[[:space:]]*(#|$)' "$repo/paketler.txt" | sort -u > "$profil/packages.x86_64"
 mkdir -p "$sys/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$sys/multi-user.target.wants/NetworkManager.service"
-ln -sf /usr/lib/systemd/system/ollama.service "$sys/multi-user.target.wants/ollama.service"
+ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$sys/dbus-org.freedesktop.nm-dispatcher.service"
+# İnternet yokken açılışı bekletmesin
+rm -f "$sys/sysinit.target.wants/systemd-time-wait-sync.service"
+ln -sf /etc/systemd/system/ollama.service "$sys/multi-user.target.wants/ollama.service"
 ln -sf /usr/share/zoneinfo/Europe/Istanbul "$profil/airootfs/etc/localtime"
 
 # Kalıcı modda çekirdek USB'deki ISO'dan gelir; pacman onu güncellerse sürücüler uyuşmaz
