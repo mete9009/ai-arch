@@ -28,7 +28,7 @@ for model in sys.argv[1:]:
     print(f"\n===== {model}"); puan = 0; subprocess.run("rm -rf ~/notlar; pacman -Rns --noconfirm htop", shell=True, capture_output=True)
     for soru, dogru in SORULAR:
         son.update(k=[], c=[]); t = time.time(); print(f"\n> {soru}")
-        try: ai.tur(model, [{"role": "system", "content": ai.SISTEM}, {"role": "user", "content": soru}]); ok = dogru()
+        try: ai.tur(model, [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": soru}]); ok = dogru()
         except Exception as h: print("HATA", h); ok = False
         puan += ok; print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")

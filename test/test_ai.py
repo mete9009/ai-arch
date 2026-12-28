@@ -12,7 +12,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def yaz(self, o):
         self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(o).encode())
-    def do_GET(self): self.yaz({"models": [{"name": "huihui_ai/qwen3.5-abliterated:2b"}]})
+    def do_GET(self): self.yaz({"models": [{"name": "huihui_ai/qwen3.5-abliterated:4b"}]})
     def do_POST(self):
         gelen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         self.yaz({"message": H.cevaplar.pop(0)})

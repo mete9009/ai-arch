@@ -20,7 +20,7 @@ Asistanla Türkçe konuşursun, o komutu önerir, sen onaylarsan çalışır.
 Canlı modda kullanıcı `kullanici`, şifresi yoktur. USB şifreli değildir: eline geçiren, şifreyi bilmese de dosyaları okuyabilir.
 
 ## Model
-[Qwen3.5 2B abliterated](https://huggingface.co/huihui-ai/Huihui-Qwen3.5-2B-abliterated) (huihui-ai), Alibaba'nın Qwen3.5 modelinden türetildi.
+[Qwen3.5 4B abliterated](https://huggingface.co/huihui-ai/Huihui-Qwen3.5-4B-abliterated) (huihui-ai), Alibaba'nın Qwen3.5 modelinden türetildi.
 
 ## Derleme
 Actions > ISO derle > Run workflow.

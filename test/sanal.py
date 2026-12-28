@@ -50,8 +50,8 @@ UEFI = ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CO
 
 yaz("== 1. USB'den normal açılış (UEFI)")
 v = Makine("canli", UEFI)
-time.sleep(9); v.foto("1-menu"); time.sleep(80); v.foto("2-masaustu"); time.sleep(30)
-v.tus("selam\n"); time.sleep(75); v.foto("3-ai-selam"); v.kapat()
+time.sleep(9); v.foto("1-menu"); time.sleep(70); v.foto("2-masaustu")
+v.tus("saat kac\n"); time.sleep(60); v.foto("3-ai-soru"); v.tus("e\n"); time.sleep(40); v.foto("3b-ai-cevap"); v.kapat()
 
 yaz("== 2. Komut denemeleri")
 subprocess.run("mkdir -p bag cek && sudo mount -o loop,ro -t iso9660 usb.img bag && cp bag/arch/boot/x86_64/*linux* cek/ && ls bag/boot > cek/liste && sudo umount bag", shell=True, check=True)

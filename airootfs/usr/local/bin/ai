@@ -24,6 +24,20 @@ Sen: {"eylem": "komut", "metin": "Bellek durumuna bakıyorum", "komut": "free -h
 Kullanıcı: KOMUT ÇIKTISI: Mem: 15Gi toplam, 9Gi kullanılabilir
 Sen: {"eylem": "cevap", "metin": "15 GB belleğin var, 9 GB'ı boşta.", "komut": ""}"""
 
+
+
+def sistem():
+    """Modelin tahmin etmemesi için bu bilgisayarın gerçek bilgilerini ekler."""
+    ev = os.path.expanduser("~")
+    try:
+        masa = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        masa = ""
+    return SISTEM + (f"\n\nBu bilgisayar: ev klasörü {ev} (komutlar burada çalışır, ~ ile de yazabilirsin), "
+                     f"masaüstü klasörü {masa or ev + '/Desktop'}. Kullanıcının dosyaları ev klasöründedir, orada sudo gerekmez. "
+                     "Bir komut hata verirse sebebini düzeltip işi tamamla, yapılmamış işe yapıldı deme.")
+
+
 KALIP = {"type": "object", "required": ["eylem", "metin", "komut"], "properties": {
     "eylem": {"type": "string", "enum": ["komut", "cevap"]},
     "metin": {"type": "string"}, "komut": {"type": "string"}}}
@@ -61,7 +75,7 @@ def model_oku():
                     return s.split("=", 1)[1].strip().strip("\"'")
     except OSError:
         pass
-    return "huihui_ai/qwen3.5-abliterated:2b"
+    return "huihui_ai/qwen3.5-abliterated:4b"
 
 
 def istek(yol, veri=None, sure=900):
@@ -169,7 +183,7 @@ def main():
     if not {model.lower(), model.lower() + ":latest"} & set(varlar):
         indir(model)
     print(f"{M}AI hazır ({model}). Ne yapayım? Çıkmak için: çık, baştan başlamak için: yeni{N}")
-    gecmis = [{"role": "system", "content": SISTEM}]
+    gecmis = [{"role": "system", "content": sistem()}]
     while True:
         try:
             soru = input("\n> ").strip()
