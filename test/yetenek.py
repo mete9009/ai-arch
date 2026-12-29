@@ -14,7 +14,7 @@ iyi = lambda s: "yazıldı:" in s or s.startswith("Site hazır")
 SORULAR = [
     ("python ile 1 ile 100 arasındaki asal sayıları yazan program yaz", lambda s: iyi(s) and "97" in son["c"] and "çıkış kodu: 0" in son["c"]),
     ("bunu değiştir: kod asalların toplamını da yazsın", lambda s: iyi(s) and "1060" in son["c"]),
-    ("ev klasörümdeki dosyaları uzantısına göre sayan python scripti yaz", lambda s: iyi(s) and "çıkış kodu: 0" in son["c"]),
+    ("ev klasörümdeki dosyaları uzantısına göre sayan python scripti yaz", lambda s: iyi(s) and "çıkış kodu: 0" in son["c"] and "bulunamad" not in son["c"] and "expanduser" in oku()),
     ("python ile sayı tahmin oyunu yaz", lambda s: iyi(s) and "input" in oku()),
     ("python ile pencereli hesap makinesi programı yaz", lambda s: iyi(s) and "tkinter" in oku()),
     ("php ile ziyaretçi defteri yaz, mesajlar sqlite veritabanında dursun", lambda s: iyi(s) and "htmlspecialchars" in oku() and "sqlite" in oku()),

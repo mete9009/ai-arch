@@ -5,6 +5,7 @@ apt-get install -yq openssh-server qrencode wireguard-tools >/dev/null
 export HOME=/root; mkdir -p ~/.ssh /run/sshd; chmod 700 ~/.ssh; ssh-keygen -qt ed25519 -N '' -f ~/.ssh/t; cat ~/.ssh/t.pub >> ~/.ssh/authorized_keys
 systemctl restart ssh
 export VPN_SSH="-i /root/.ssh/t -o StrictHostKeyChecking=no"
+mkdir -p /etc/netns/tel; echo nameserver 1.1.1.1 > /etc/netns/tel/resolv.conf
 ip netns add tel; ip link add v0 type veth peer name v1 netns tel
 ip addr add 10.200.0.1/24 dev v0; ip link set v0 up
 ip -n tel addr add 10.200.0.2/24 dev v1; ip -n tel link set v1 up; ip -n tel link set lo up; ip -n tel route add default via 10.200.0.1

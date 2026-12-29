@@ -456,7 +456,7 @@ def kod(model, gecmis, soru, klasor=None):
         "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
         "Python 3 kullan, sadece standart kütüphane; pencere gerekiyorsa tkinter. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
         "geçir, veritabanı gerekirse PDO ile sqlite. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
-        "giriş, eksik dosya) yakala. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
+        "giriş, eksik dosya) yakala, eval ve exec kullanma. Kullanıcının ev klasörü için Python'da os.path.expanduser('~') kullan. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
         "ad: klasörsüz dosya adı. baslat: çalıştırılacak dosyanın adı. aciklama: ne yaptığı, bir cümle."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
     for deneme in range(4):
