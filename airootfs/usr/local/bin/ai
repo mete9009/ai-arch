@@ -442,6 +442,37 @@ def denet(yol, ad):
     return (p.stderr or p.stdout).strip()[-1500:] if p.returncode else ""
 
 
+def kod_ayikla(yazi):
+    """Modelin düz yazı cevabından proje adını, dosyaları ve açıklamayı çıkarır."""
+    dosyalar, son = {}, 0
+    for m in re.finditer(r"^```[ \t]*([\w+-]*)[^\n]*\n(.*?)^```[ \t]*$", yazi, re.S | re.M):
+        once = yazi[son:m.start()].strip().splitlines()[-3:]
+        son = m.end()
+        ad = next((x for satir in reversed(once) for x in re.findall(r"([\w-]+\.(?:py|php|html|css|js|json|txt|md|sql|csv))\b", satir)), "")
+        dil = m[1].lower()
+        if not ad and dil in ("python", "py", "php", "html", "css", "javascript", "js"):
+            ad = {"python": "main.py", "py": "main.py", "php": "index.php", "html": "index.html", "css": "style.css"}.get(dil, "script.js")
+        if ad and m[2].strip():
+            dosyalar[ad] = m[2]
+    bul = lambda k: (re.search(rf"^\W*{k}\W*:\W*(.+)$", yazi, re.M | re.I) or [0, ""])[1].strip(" *`")
+    adlar = list(dosyalar)
+    baslat = next((a for a in adlar if a in ("index.php", "main.py")), None) or next((a for a in adlar if "__main__" in dosyalar[a]), None) \
+        or next((a for a in adlar if a.endswith((".py", ".php", ".html"))), "")
+    return {"proje": bul("PROJE")[:40] or os.path.splitext(baslat)[0] or "proje", "aciklama": bul("AÇIKLAMA") or "Hazır.", "baslat": baslat,
+            "dosyalar": [{"ad": a, "icerik": i} for a, i in dosyalar.items()]}
+
+
+def kod_sor(model, mesaj, yazi):
+    """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor."""
+    for isi in (0.2, 0.5):
+        with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": False, "think": False,
+                                                 "options": {"temperature": isi, "num_predict": 6000, "num_ctx": 16384}}) as c:
+            m = kod_ayikla(json.load(c)["message"]["content"])
+        if m["dosyalar"]:
+            return m
+    return None
+
+
 def kod(model, gecmis, soru, klasor=None):
     """Projeyi yazar, dener, hata çıkarsa hatayı modele gösterip en fazla üç kez düzelttirir."""
     global son_proje
@@ -451,17 +482,17 @@ def kod(model, gecmis, soru, klasor=None):
             if ad.endswith((".py", ".php", ".html", ".css", ".js", ".json", ".txt")) and os.path.isfile(f"{klasor}/{ad}"):
                 with open(f"{klasor}/{ad}", encoding="utf-8", errors="replace") as f:
                     eski += f"\n### {ad}\n{f.read()[:9000]}"
-    kalip = nesne(proje=YAZI, dosyalar={"type": "array", "minItems": 1, "maxItems": 5, "items": nesne(ad=YAZI, icerik=YAZI)}, baslat=YAZI, aciklama=YAZI)
     mesaj = [{"role": "system", "content":
         "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
         "Python 3 kullan, sadece standart kütüphane; pencere gerekiyorsa tkinter. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
         "geçir, veritabanı gerekirse PDO ile sqlite. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
         "giriş, eksik dosya) yakala, eval ve exec kullanma. Kullanıcının ev klasörü için Python'da os.path.expanduser('~') kullan. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
-        "ad: klasörsüz dosya adı. baslat: çalıştırılacak dosyanın adı. aciklama: ne yaptığı, bir cümle."},
+        "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: dosya_adi.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
+        "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
     for deneme in range(4):
-        m = sor(model, mesaj, kalip, "kod yazıyor" if not deneme else "hatayı düzeltiyor", 6000, 16384)
-        if not m or not m["dosyalar"]:
+        m = kod_sor(model, mesaj, "kod yazıyor" if not deneme else "hatayı düzeltiyor")
+        if not m:
             print(f"{S}Kodu yazamadım. İşi daha küçük parçaya bölüp ister misin?{N}")
             return "Kod yazılamadı."
         klasor = klasor or yeni_klasor(m["proje"])
@@ -470,10 +501,14 @@ def kod(model, gecmis, soru, klasor=None):
             ad = os.path.basename(str(d["ad"]).strip())
             if not re.fullmatch(r"\w[\w.-]*\.(py|php|html|css|js|json|txt|md|sql|csv)", ad):
                 continue
-            with open(f"{klasor}/{ad}", "w", encoding="utf-8") as f:
-                f.write(str(d["icerik"]).rstrip() + "\n")
             adlar.append(ad)
-            hata = hata or denet(f"{klasor}/{ad}", ad)
+            for metin in (d["icerik"], d["icerik"].translate(str.maketrans("’‘“”", "''\"\""))):
+                with open(f"{klasor}/{ad}", "w", encoding="utf-8") as f:
+                    f.write(metin.rstrip() + "\n")
+                bozuk = denet(f"{klasor}/{ad}", ad)
+                if not bozuk:
+                    break
+            hata = hata or bozuk
         baslat = os.path.basename(str(m["baslat"]))
         if not os.path.isfile(f"{klasor}/{baslat}"):
             baslat = next((a for a in adlar if a.endswith((".py", ".php", ".html"))), "")
@@ -494,8 +529,8 @@ def kod(model, gecmis, soru, klasor=None):
         if not hata:
             break
         print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(hata.strip().splitlines()[-1])[:200]}")
-        mesaj = mesaj[:2] + [{"role": "assistant", "content": json.dumps(m, ensure_ascii=False)},
-                             {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle yeniden yaz."}]
+        mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
+                             {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
     son_proje = (klasor, "kod")
     if hata:
         print(f"{S}Çalışır hale getiremedim. Dosyalar {klasor} içinde; hatayı bana 'şu hatayı düzelt: ...' diye yazabilirsin.{N}")

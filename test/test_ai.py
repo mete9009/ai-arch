@@ -76,8 +76,8 @@ o = dene([cagri("echo 1"), cagri("echo 2"), cagri("echo 3"), cevap("cevap", "old
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
 # kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
-def proje(kod_, ad="a.py"): return ham({"proje": "Dene Me", "dosyalar": [{"ad": "../" + ad, "icerik": kod_}], "baslat": ad, "aciklama": "tamam"})
-o = dene([proje("print(1/0)"), proje("prin t"), proje("print('sonuç', 6*7)")], "python ile hesap yazan program yaz\nçık\n", "otomatik")
+def proje(kod_, ad="a.py"): return {"role": "assistant", "content": f"PROJE: Dene Me\nDOSYA: ../{ad}\n```python\n{kod_}\n```\nAÇIKLAMA: tamam"}
+o = dene([proje("print(1/0)"), proje("prin t"), proje("print(’sonuç’, 6*7)")], "python ile hesap yazan program yaz\nçık\n", "otomatik")
 assert "sonuç 42" in o and "ZeroDivisionError" in o and "6*7" in open(EV + "/projeler/dene-me/a.py").read() and "ZeroDivisionError" in gelen[1]["messages"][-1]["content"], o
 o = dene([proje("import os; os.remove('/yok')")], "python script yaz\nhayır\nçık\n", "otomatik"); assert "DİKKAT" in o and "FileNotFound" not in o
 o = dene([proje("print('ilk')"), proje("print('ikinci')")], "python kodu yaz\nona bir satır ekle, kod uzasın\nçık\n", "otomatik"); assert "ikinci" in o and "print('ilk')" in gelen[-1]["messages"][-1]["content"]
