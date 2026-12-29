@@ -64,6 +64,7 @@ file_permissions+=(
   ["/etc/sudoers.d/kullanici"]="0:0:440"
   ["/usr/local/bin/ai"]="0:0:755"
   ["/usr/local/bin/kur"]="0:0:755"
+  ["/usr/local/bin/tablo"]="0:0:755"
   ["/usr/local/bin/disk-yaz"]="0:0:755"
   ["/usr/local/bin/ilk-sifre"]="0:0:755"
   ["/usr/local/bin/kalici-kur"]="0:0:755"

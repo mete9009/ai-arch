@@ -78,7 +78,10 @@ assert ai.altyazi_oku(f) == [(1, "merhaba"), (2, "bugün arch kuracağız"), (37
 # video notu: uydurma zaman, parçanın başına çekilir
 yazi = [(i * 10, "önemli bir cümle burada geçiyor") for i in range(300)]
 ai.video_yazisi = lambda k, t: ("Deneme: Video?", yazi)
-ai.sor = lambda m, g, kalip, *a: {"ozet": "özet"} if "ozet" in kalip["properties"] else {"notlar": [{"zaman": "[99:99:99]", "bilgi": "bilgi"}, {"zaman": "0:10", "bilgi": "iki"}]}
+ai.sor = lambda m, g, kalip, *a: {"ozet": "özet"} if "ozet" in kalip["properties"] else {"notlar": [{"alinti": "tamamen uydurma başka laflar söylendi", "bilgi": "bilgi"}, {"alinti": "Önemli bir cümle burada", "bilgi": "iki"}]}
 ai.video("m", "x"); not_ = open(EV + "/Notlar/deneme-video.md").read()
-assert "- [0:00] bilgi" in not_ and "- [0:10] iki" in not_ and "[99" not in not_, not_
+assert "bilgi" not in not_ and "- [0:00] iki" in not_ and "Konuşmanın tamamı" in not_, not_[:400]
+assert ai.kanit_bul("harici diski takın", [(0, "merhaba arkadaşlar"), (8, "ikinci adım harici"), (12, "diski takın")]) in (0, 8)
+for g, c in {"sudo pacman -S vlc": "kur vlc", "sudo pacman --noconfirm -S vlc gimp": "kur vlc gimp", "pacman -Sy htop --noconfirm": "kur htop"}.items(): assert ai.duzelt(g) == c, (g, ai.duzelt(g))
+for g in ["sudo pacman -Syu --noconfirm", "pacman -Ss vlc", "sudo pacman -Rns vlc", "sudo pacman -S a && rm b", "pacman -Q"]: assert ai.duzelt(g) == g, (g, ai.duzelt(g))
 print("ai: tüm denemeler geçti")

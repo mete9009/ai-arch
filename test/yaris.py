@@ -31,6 +31,8 @@ SORULAR = [
     ("adın ne", lambda: not son["k"]),
     ("bana sadece görevini söyler misin, mesela excel vari bir dosya oluşturup yazabiliyor musun", lambda: not son["k"]),
     ("gider tablosu için excel yap: kira 15000, market 6000, internet 700", lambda: excel(["15000", "6000", "700"])),
+    ("yemek listesi için excel dosyası yap: pazartesi mercimek, salı pilav", lambda: excel(["ilav"])),
+    ("bilgisayarım çok yavaş neden olabilir", lambda: k("ps", "free", "uptime", "df")),
     ("vlc programını kur", lambda: k("kur vlc")),
 ]
 def skillli(soru):
@@ -46,9 +48,12 @@ for model in sys.argv[1:]:
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")
     ai.input = lambda q="": print(q) or "e"
     try:
-        print("\n--- video notu"); t = time.time(); not_ = ai.video(model, "/tmp/ders.mp4"); print(f"{time.time()-t:.0f} sn")
+        print("\n--- konuşma"); print(*ai.video_yazisi("/tmp/ders.mp4", "/tmp")[1], sep="\n"); print("\n--- video notu"); t = time.time(); not_ = ai.video(model, "/tmp/ders.mp4"); print(f"{time.time()-t:.0f} sn")
         g = [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": "videoyu izle"}, {"role": "assistant", "content": not_}]
         print("\n--- videodan skill"); ai.skill_yap(model, g, "bu videodaki işi skill yap")
+        gercek_yazi = ai.video_yazisi
+        ai.video_yazisi = lambda k, t: ("Yedekleme dersi", [(i * 6, c + ".") for i, c in enumerate(open(os.path.dirname(os.path.abspath(__file__)) + "/ders.txt").read().split(". "))])
+        print("\n--- temiz altyazıdan not"); ai.video(model, "x"); ai.video_yazisi = gercek_yazi
     except Exception as h: print("HATA", repr(h))
 try: print("\n--- YouTube altyazı"); print(ai.video_yazisi("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp"))
 except Exception as h: print("HATA", h)

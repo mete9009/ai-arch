@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Excel dosyası yapar: tablo DOSYA.xlsx "Başlık1;Başlık2" "satır;1" "satır;2" ...
+Sayı olan sütunların altına toplam ekler (istemiyorsan --toplamsiz)."""
+import re, sys
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter as harf
+
+args = [a for a in sys.argv[1:] if a != "--toplamsiz"]
+if len(args) < 3 or not args[0].endswith(".xlsx"):
+    sys.exit(__doc__)
+
+
+def deger(h):
+    h = h.strip()
+    if re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?|-?(0|[1-9]\d{0,14})(,\d+)?", h):      # 1.500 / 1.500,75 / 12,5
+        s = float(h.replace(".", "").replace(",", "."))
+        return int(s) if s.is_integer() else s
+    if re.fullmatch(r"-?(0|[1-9]\d*)\.\d{1,2}", h):                                        # 12.5
+        return float(h)
+    return "'" + h if h[:1] == "=" else h
+
+
+wb = Workbook(); ws = wb.active
+satirlar = [[deger(h) for h in s.split(";")] for s in args[2:]]
+ws.append([h.strip() for h in args[1].split(";")])
+for s in satirlar:
+    ws.append(s)
+son = ws.max_row
+sayili = [k for k in range(2, ws.max_column + 1) if all(isinstance(ws.cell(r, k).value, (int, float)) for r in range(2, son + 1))]
+if sayili and "--toplamsiz" not in sys.argv:
+    ws.cell(son + 1, 1, "Toplam").font = Font(bold=True)
+    for k in sayili:
+        ws.cell(son + 1, k, f"=SUM({harf(k)}2:{harf(k)}{son})").font = Font(bold=True)
+for h in ws[1]:
+    h.font, h.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="2F3E63")
+for k in range(1, ws.max_column + 1):
+    ws.column_dimensions[harf(k)].width = max(12, max(len(str(ws.cell(r, k).value or "")) for r in range(1, son + 1)) + 3)
+    for r in range(2, ws.max_row + 1):
+        if k in sayili:
+            ws.cell(r, k).number_format = "#,##0.##" if isinstance(ws.cell(r, k).value, float) else "#,##0"
+ws.freeze_panes = "A2"
+wb.save(args[0])
+print(f"{args[0]} kaydedildi: {len(satirlar)} satır" + (", toplam eklendi" if sayili and "--toplamsiz" not in sys.argv else ""))
