@@ -4,8 +4,9 @@
 .dugmeler { display:flex; flex-wrap:wrap; gap:.75rem; }
 .sekil { position:absolute; inset:0; z-index:-1; } .sekil i { position:absolute; border-radius:50%; will-change:transform; }
 .sekil i:nth-child(1) { width:min(78vh,90vw); aspect-ratio:1; right:-12%; top:-14%; background:var(--vurgu); animation:yuz 16s ease-in-out infinite alternate; }
-.sekil i:nth-child(2) { width:min(34vh,46vw); aspect-ratio:1; right:20%; top:34%; background:var(--ikinci); animation:yuz 11s ease-in-out infinite alternate-reverse; }
+.sekil i:nth-child(2) { width:min(34vh,46vw); aspect-ratio:1; right:5%; top:56%; background:var(--ikinci); animation:yuz 11s ease-in-out infinite alternate-reverse; }
 .sekil i:nth-child(3) { width:min(110vh,130vw); aspect-ratio:1; right:-28%; top:-30%; border:1.5px solid #ffffff30; }
+[data-renk="gece"] .sekil i:nth-child(1) { background:#3d4fb5; }
 @keyframes yuz { to { transform:translate(-7%,9%) scale(1.06); } }
 @media (max-width:760px) { .sekil i:nth-child(2) { right:6%; top:16%; } }
 .ozet { padding-block:clamp(4rem,10vw,8rem); }
