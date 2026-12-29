@@ -3,6 +3,7 @@
 # Kullanım: vpn-kur KULLANICI@SUNUCU [cihaz-adı]      Kaldırmak: vpn-kur --kaldir KULLANICI@SUNUCU
 # Cihazın gizli anahtarı bu bilgisayarda üretilir, sunucuya gönderilmez.
 set -euo pipefail
+LC_ALL=C  # Türkçe sıralamada [a-z-] kalıbı "-" işaretini kabul etmiyor
 dur() { echo "HATA: $*" >&2; exit 1; }
 kaldir=; [[ "${1:-}" == --kaldir ]] && { kaldir=1; shift; }
 hedef="${1:-}"; ad="${2:-telefon}"; port="${VPN_PORT:-51820}"

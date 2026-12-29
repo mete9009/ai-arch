@@ -9,6 +9,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Türkçe dil ayarında paket adları
+        run: |
+          sudo locale-gen tr_TR.UTF-8 >/dev/null; mkdir /tmp/s; printf '#!/bin/sh\necho "$@"\n' > /tmp/s/sudo; chmod +x /tmp/s/sudo
+          env -u LC_ALL LANG=tr_TR.UTF-8 PATH=/tmp/s:$PATH bash airootfs/usr/local/bin/kur php-sqlite wireguard-tools
       - run: |
           docker run --rm -v "$PWD":/r:ro archlinux:latest bash -ec '
             pacman -Syu --noconfirm python sudo diffutils >/dev/null 2>&1

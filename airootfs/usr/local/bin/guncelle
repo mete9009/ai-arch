@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Yapay zekayı, komutları ve hazır skill'leri GitHub'daki son denenmiş sürüme getirir. ~/skills klasörüne dokunmaz.
 set -euo pipefail
+LC_ALL=C  # Türkçe sıralamada [a-z-] kalıbı "-" işaretini kabul etmiyor
 dur() { echo "HATA: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
 adres="${AI_ARCH_ADRES:-https://codeload.github.com/mete9009/ai-arch/tar.gz/refs/heads/kararli}"

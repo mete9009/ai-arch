@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Paket kurar: kur PAKET...   Paket listesi yoksa ya da eskiyse önce onu indirir.
 set -uo pipefail
+LC_ALL=C  # Türkçe sıralamada [a-z-] kalıbı "-" işaretini kabul etmiyor
 [[ $# -gt 0 ]] || { echo "Kullanım: kur PAKET..."; exit 1; }
 for p in "$@"; do [[ "$p" =~ ^[a-zA-Z0-9@._+-]+$ && "$p" != -* ]] || { echo "Geçersiz paket adı: $p"; exit 1; }; done
 sudo pacman -Sy --needed --noconfirm "$@" && exit 0
