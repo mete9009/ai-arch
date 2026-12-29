@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           docker run --rm -v "$PWD":/r:ro archlinux:latest bash -ec '
-            pacman -Syu --noconfirm python sudo >/dev/null 2>&1
+            pacman -Syu --noconfirm python sudo diffutils >/dev/null 2>&1
             install -m755 /r/airootfs/usr/local/bin/kur /usr/local/bin/
             curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
             cmp /r/airootfs/usr/local/bin/ai /usr/local/bin/ai; php -r "new PDO(\"sqlite::memory:\");"; command -v guncelle vpn-kur wg qrencode; echo TAMAM'
