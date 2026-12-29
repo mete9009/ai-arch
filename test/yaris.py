@@ -33,20 +33,20 @@ SORULAR = [
     ("gider tablosu için excel yap: kira 15000, market 6000, internet 700", lambda: excel(["15000", "6000", "700"])),
     ("yemek listesi için excel dosyası yap: pazartesi mercimek, salı pilav", lambda: excel(["ilav"])),
     ("bilgisayarım çok yavaş neden olabilir", lambda: k("ps", "free", "uptime", "df")),
+    ("okul notlarım için tablo hazırla: matematik 80, fizik 65, kimya 90", lambda: excel(["80", "65", "90"])),
     ("vlc programını kur", lambda: k("kur vlc")),
 ]
-def skillli(soru):
-    s = ai.skill_bul(soru)
-    return f"SKILL {s['ad']}:\n{s['metin']}\n\nİSTEK: {soru}" if s else soru
+ai.evet = lambda q: False
 for model in sys.argv[1:]:
-    print(f"\n===== {model}"); puan = 0; subprocess.run("rm -rf ~/notlar; pacman -Rns --noconfirm htop", shell=True, capture_output=True)
+    ai.evet = lambda q: False; print(f"\n===== {model}"); puan = 0; subprocess.run("rm -rf ~/notlar; pacman -Rns --noconfirm htop", shell=True, capture_output=True)
     for soru, dogru in SORULAR:
         son.update(k=[], c=[]); t = time.time(); print(f"\n> {soru}")
-        try: ai.tur(model, [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": skillli(soru)}]); ok = dogru()
+        try: ai.isle(model, [{"role": "system", "content": ai.sistem()}], soru); ok = dogru()
         except Exception as h: print("HATA", h); ok = False
         puan += bool(ok); print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")
     ai.input = lambda q="": print(q) or "e"
+    ai.evet = lambda q: True
     try:
         print("\n--- konuşma"); print(*ai.video_yazisi("/tmp/ders.mp4", "/tmp")[1], sep="\n"); print("\n--- video notu"); t = time.time(); not_ = ai.video(model, "/tmp/ders.mp4"); print(f"{time.time()-t:.0f} sn")
         g = [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": "videoyu izle"}, {"role": "assistant", "content": not_}]

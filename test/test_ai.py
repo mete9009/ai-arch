@@ -56,7 +56,14 @@ o = dene([cagri("echo bir"), cagri("echo bir")], "a\ne\nçık\n"); assert "az ö
 o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "çıkış kodu: 3" in son()
 o = dene([cagri("echo x")], "a\n"); assert H.cevaplar != []
 # hazır skill isteğe eklenir, sohbet mesajına eklenmez
-o = dene([], "bana gider tablosu yap\nçık\n"); assert "[skill: excel]" in o and "tablo ~/gider.xlsx" in son()
+o = dene([], "excelle aran nasıl\nçık\n"); assert "[skill: excel]" in o and "tablo ~/gider.xlsx" in son()
+import shutil; b = EV + "/bin"; os.makedirs(b); shutil.copy(BURA + "/../airootfs/usr/local/bin/tablo", b); os.chmod(b + "/tablo", 0o755); os.environ["PATH"] = b + ":" + os.environ["PATH"]
+tbl = ham({"dosya": "Yemek Listesi.xlsx", "basliklar": ["Gün", "Yemek", "Fiyat"], "satirlar": [["Salı", "pilav; '$(touch x)'", "40"], ["Cuma"]]})
+o = dene([tbl], "yemek listesi için excel yap\nçık\n", "otomatik"); import openpyxl
+v = [[c.value for c in r] for r in openpyxl.load_workbook(EV + "/yemek-listesi.xlsx").active]; assert v[1] == ["Salı", "pilav '$(touch x)'", 40] and v[2][0] == "Cuma", v
+o = dene([ham({"dosya": "x", "basliklar": [], "satirlar": []})], "excel yap\nçık\n", "otomatik"); assert "hangi sütunlar" in o
+o = dene([], "bana sadece görevini söyler misin mesela excel yapabiliyor musun\nçık\n"); assert "yardımcısıyım" in o and not gelen
+o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "tamamlanmamış olabilir" in o
 o = dene([], "nasılsın\nçık\n"); assert "[skill" not in o
 # skill yazma: onaysız kaydetmez, onaylayınca kaydeder ve kullanır
 yeni = ham({"ad": "Kahve Saati", "aciklama": "Kahve\nhatırlatır", "anahtar": ["kahve", "mola"], "adimlar": ["1. echo kahve", "Söyle"]})
@@ -78,7 +85,7 @@ assert ai.altyazi_oku(f) == [(1, "merhaba"), (2, "bugün arch kuracağız"), (37
 # video notu: uydurma zaman, parçanın başına çekilir
 yazi = [(i * 10, "önemli bir cümle burada geçiyor") for i in range(300)]
 ai.video_yazisi = lambda k, t: ("Deneme: Video?", yazi)
-ai.sor = lambda m, g, kalip, *a: {"ozet": "özet"} if "ozet" in kalip["properties"] else {"notlar": [{"alinti": "tamamen uydurma başka laflar söylendi", "bilgi": "bilgi"}, {"alinti": "Önemli bir cümle burada", "bilgi": "iki"}]}
+ai.sor = lambda m, g, kalip, *a: {"notlar": [{"alinti": "tamamen uydurma başka laflar söylendi", "bilgi": "bilgi"}, {"alinti": "Önemli bir cümle burada", "bilgi": "iki"}]}
 ai.video("m", "x"); not_ = open(EV + "/Notlar/deneme-video.md").read()
 assert "bilgi" not in not_ and "- [0:00] iki" in not_ and "Konuşmanın tamamı" in not_, not_[:400]
 assert ai.kanit_bul("harici diski takın", [(0, "merhaba arkadaşlar"), (8, "ikinci adım harici"), (12, "diski takın")]) in (0, 8)
