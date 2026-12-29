@@ -488,6 +488,9 @@ def kod(model, gecmis, soru, klasor=None):
             if onayla_proje(f"python {baslat}", risk):
                 sonuc = calistir(f"cd {shlex.quote(klasor)} && timeout 60 python {shlex.quote(baslat)}")
                 hata = "" if "çıkış kodu: 0\n" in sonuc else sonuc
+        if not hata and baslat.endswith(".php") and shutil.which("php") and onayla_proje(f"php {baslat}", risk):
+            p = subprocess.run(["timeout", "20", "php", "-d", "display_errors=1", baslat], cwd=klasor, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            hata = (p.stdout + p.stderr).strip()[-1500:] if p.returncode == 255 else ""
         if not hata:
             break
         print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(hata.strip().splitlines()[-1])[:200]}")

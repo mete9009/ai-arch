@@ -21,6 +21,7 @@ rm -rf /usr/share/ai-arch/skills /usr/share/ai-arch/site
 mv /usr/share/ai-arch/skills.yeni /usr/share/ai-arch/skills
 cp -r "$k/usr/share/ai-arch/site" /usr/share/ai-arch/site
 chown -R root:root /usr/share/ai-arch; chmod -R a+rX /usr/share/ai-arch
+install -Dm644 "$k/etc/php/conf.d/ai-arch.ini" /etc/php/conf.d/ai-arch.ini
 install -o root -g root -m 755 "$k"/usr/local/bin/* /usr/local/bin/
 eksik=()
 while read -r p; do [[ -z "$p" ]] || pacman -Q "$p" >/dev/null 2>&1 || eksik+=("$p"); done < <(grep -vE '^\s*(#|$)' "$t/a/ek-paketler.txt" 2>/dev/null || true)

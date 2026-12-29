@@ -1,5 +1,6 @@
 # Skill'lerin ihtiyaç duyduğu, guncelle komutunun kurduğu paketler
 php
+php-sqlite
 wireguard-tools
 qrencode
 openssh

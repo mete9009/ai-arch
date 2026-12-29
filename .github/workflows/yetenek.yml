@@ -28,7 +28,7 @@ jobs:
             AI_ARCH_ADRES=file:///s/a.tgz bash /r/airootfs/usr/local/bin/guncelle
             for p in php wg qrencode ssh ai vpn-kur guncelle; do command -v $p; done
             test -s ~/skills/benim.md; test -s /usr/share/ai-arch/ses.bin; test -f /usr/share/ai-arch/site/index.php; test -f /usr/share/ai-arch/skills/kod.md
-            php -r "new PDO(\"sqlite::memory:\");" || echo "PDO SQLITE YOK"
+            php -r "new PDO(\"sqlite::memory:\");"
             AI_ARCH_ADRES=file:///s/a.tgz guncelle'
   model:
     runs-on: ubuntu-latest
@@ -48,6 +48,7 @@ jobs:
             pacman -Syu --noconfirm python tk ollama sudo which php php-sqlite >/dev/null 2>&1
             export PYTHONDONTWRITEBYTECODE=1
             mkdir -p /usr/share/ai-arch; cp -r /repo/airootfs/usr/share/ai-arch/{skills,site} /usr/share/ai-arch/
+            cp /repo/airootfs/etc/php/conf.d/ai-arch.ini /etc/php/conf.d/
             ollama serve >/tmp/o.log 2>&1 & sleep 5
             ollama pull "$MODEL" >/dev/null 2>&1 || echo INMEDI
             python /repo/test/yetenek.py "$MODEL" /cikti'

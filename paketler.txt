@@ -87,6 +87,7 @@ ffmpeg
 whisper-cpp
 # Kod, site ve VPN skill leri
 php
+php-sqlite
 wireguard-tools
 qrencode
 openssh
