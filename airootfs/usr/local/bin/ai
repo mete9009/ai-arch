@@ -113,6 +113,19 @@ def kod_modeli(model):
         return model
 
 
+def kod_modeli_indir():
+    ad = "huihui_ai/qwen2.5-coder-abliterate:7b"
+    if not kalici_mi():
+        print(f"{S}Bunun için kalıcı modda açman lazım; canlı modda RAM'e sığmaz ve kapatınca silinir.{N}")
+        return
+    if evet(f"Kod için daha becerikli bir model: {ad}, 4,7 GB, ücretsiz, bir kere iner. İndireyim mi? [e/h] ") \
+            and subprocess.run(["ollama", "pull", ad]).returncode == 0:
+        os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
+        with open(os.path.dirname(KAYIT) + "/kod-modeli", "w", encoding="utf-8") as f:
+            f.write(ad)
+        print(f"{Y}Tamam, kodları artık bu model yazacak.{N}")
+
+
 def istek(yol, veri=None, sure=900):
     r = urllib.request.Request(ADRES + yol, None if veri is None else json.dumps(veri).encode(),
                                {"Content-Type": "application/json"})
@@ -450,6 +463,8 @@ def kod_ayikla(yazi):
         son = m.end()
         ad = next((x for satir in reversed(once) for x in re.findall(r"([\w-]+\.(?:py|php|html|css|js|json|txt|md|sql|csv))\b", satir)), "")
         dil = m[1].lower()
+        if ad.startswith("dosya_adi"):
+            ad = ""
         if not ad and dil in ("python", "py", "php", "html", "css", "javascript", "js"):
             ad = {"python": "main.py", "py": "main.py", "php": "index.php", "html": "index.html", "css": "style.css"}.get(dil, "script.js")
         if ad and m[2].strip():
@@ -485,9 +500,10 @@ def kod(model, gecmis, soru, klasor=None):
     mesaj = [{"role": "system", "content":
         "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
         "Python 3 kullan, sadece standart kütüphane; pencere gerekiyorsa tkinter. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
-        "geçir, veritabanı gerekirse PDO ile sqlite. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
+        "geçir, veritabanı gerekirse sqlite: $db = new PDO('sqlite:' . __DIR__ . '/veri.db'); hemen ardından "
+        "$db->exec('CREATE TABLE IF NOT EXISTS ...'), ayrı .sql dosyası yazma. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
         "giriş, eksik dosya) yakala, eval ve exec kullanma. Kullanıcının ev klasörü için Python'da os.path.expanduser('~') kullan. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
-        "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: dosya_adi.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
+        "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: main.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
         "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
     for deneme in range(4):
@@ -528,7 +544,7 @@ def kod(model, gecmis, soru, klasor=None):
             hata = (p.stdout + p.stderr).strip()[-1500:] if p.returncode == 255 else ""
         if not hata:
             break
-        print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(hata.strip().splitlines()[-1])[:200]}")
+        print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(next((x for x in hata.splitlines() if "Uncaught" in x or "Parse error" in x), hata.strip().splitlines()[-1]))[:200]}")
         mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
                              {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
     son_proje = (klasor, "kod")
@@ -813,7 +829,7 @@ def yardim():
   https://youtu.be/... izle, önemli yerleri not al
   bunu skill yap          (az önce yaptığımızı öğrenir)
   skill yap: ...          (tarif ettiğin işi öğrenir)
-Kısa komutlar: güncelle, skiller, izin, yeni, yardım, çık""")
+Kısa komutlar: güncelle, kod modeli (daha iyi kod yazan model indirir), skiller, izin, yeni, yardım, çık""")
 
 
 def kaydet(gecmis, soru, metin):
@@ -850,7 +866,7 @@ def isle(model, gecmis, soru):
         kaydet(gecmis, soru, site(model, gecmis, soru))
         return
     if duzelt_iste(soru):
-        kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model, gecmis, soru, son_proje[0]))
+        kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model if son_proje[1] == "site" else kod_modeli(model), gecmis, soru, son_proje[0]))
         return
     if kod_iste(soru) and not excel_iste(soru):
         kaydet(gecmis, soru, kod(kod_modeli(model), gecmis, soru))
@@ -904,6 +920,9 @@ def main():
             continue
         if k in ("yardım", "yardim"):
             yardim()
+            continue
+        if k in ("kod modeli", "kod modeli indir"):
+            kod_modeli_indir()
             continue
         if k in ("güncelle", "guncelle"):
             if subprocess.run(["guncelle"]).returncode == 0:
