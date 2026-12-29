@@ -1,0 +1,61 @@
+name: Yetenek denemesi
+on:
+  workflow_dispatch:
+    inputs:
+      modeller:
+        default: '["huihui_ai/qwen3.5-abliterated:4b"]'
+permissions:
+  contents: read
+jobs:
+  vpn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo bash test/vpn.sh
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Eski sürümün üstüne güncelle
+        run: |
+          mkdir /tmp/s && git archive --prefix=ai-arch/ HEAD | gzip > /tmp/s/a.tgz
+          docker run --rm -v /tmp/s:/s:ro -v "$PWD":/r:ro archlinux:latest bash -ec '
+            pacman -Syu --noconfirm python sudo >/dev/null 2>&1
+            install -m755 /r/airootfs/usr/local/bin/kur /usr/local/bin/
+            mkdir -p /usr/share/ai-arch/skills ~/skills; echo x > ~/skills/benim.md; echo x > /usr/share/ai-arch/ses.bin
+            AI_ARCH_ADRES=file:///s/a.tgz bash /r/airootfs/usr/local/bin/guncelle
+            for p in php wg qrencode ssh ai vpn-kur guncelle; do command -v $p; done
+            test -s ~/skills/benim.md; test -s /usr/share/ai-arch/ses.bin; test -f /usr/share/ai-arch/site/index.php; test -f /usr/share/ai-arch/skills/kod.md
+            php -r "new PDO(\"sqlite::memory:\");" || echo "PDO SQLITE YOK"
+            AI_ARCH_ADRES=file:///s/a.tgz guncelle'
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.modeller) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kod ve site yazdır
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          mkdir /tmp/cikti
+          docker run --rm -e MODEL -v "$PWD":/repo:ro -v /tmp/cikti:/cikti archlinux:latest bash -c '
+            pacman -Syu --noconfirm python tk ollama sudo which php php-sqlite >/dev/null 2>&1
+            export PYTHONDONTWRITEBYTECODE=1
+            mkdir -p /usr/share/ai-arch; cp -r /repo/airootfs/usr/share/ai-arch/{skills,site} /usr/share/ai-arch/
+            ollama serve >/tmp/o.log 2>&1 & sleep 5
+            ollama pull "$MODEL" >/dev/null 2>&1 || echo INMEDI
+            python /repo/test/yetenek.py "$MODEL" /cikti'
+          sudo chown -R "$USER" /tmp/cikti
+      - name: Siteleri tarayıcıda dene
+        run: pip install -q playwright && playwright install --with-deps chromium >/dev/null && python test/ekran.py /tmp/cikti
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cikti-${{ strategy.job-index }}
+          path: /tmp/cikti

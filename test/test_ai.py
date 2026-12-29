@@ -73,9 +73,31 @@ o = dene([yeni], "skill yap: kahve molası\ne\nskiller\nkahve ister misin\nçık
 assert "1. echo kahve\n2. Söyle" in open(yol).read() and "[skill: kahve-saati]" in o and "Kahve hatırlatır" in o
 o = dene([cagri("echo 1"), cagri("echo 2"), cagri("echo 3"), cevap("cevap", "oldu"), yeni], "yap bunu\ne\nh\nçık\n", "otomatik"); assert "öğreneyim mi" in o and "Yeni skill" in o
 
+# örnek bilgi içeren komut çalışmaz
+o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
+# kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
+def proje(kod_, ad="a.py"): return ham({"proje": "Dene Me", "dosyalar": [{"ad": "../" + ad, "icerik": kod_}], "baslat": ad, "aciklama": "tamam"})
+o = dene([proje("print(1/0)"), proje("prin t"), proje("print('sonuç', 6*7)")], "python ile hesap yazan program yaz\nçık\n", "otomatik")
+assert "sonuç 42" in o and "ZeroDivisionError" in o and "6*7" in open(EV + "/projeler/dene-me/a.py").read() and "ZeroDivisionError" in gelen[1]["messages"][-1]["content"], o
+o = dene([proje("import os; os.remove('/yok')")], "python script yaz\nhayır\nçık\n", "otomatik"); assert "DİKKAT" in o and "FileNotFound" not in o
+o = dene([proje("print('ilk')"), proje("print('ikinci')")], "python kodu yaz\nona bir satır ekle, kod uzasın\nçık\n", "otomatik"); assert "ikinci" in o and "print('ilk')" in gelen[-1]["messages"][-1]["content"]
+# site: uydurma telefon ve adres konmaz, sayfalar açılır
+os.environ["AI_SITE"] = BURA + "/../airootfs/usr/share/ai-arch/site"
+def icerik(**k): return ham({"ad": "Usta <b>Berber", "slogan": "Saçın emin ellerde", "tanitim": "t", "renk": "kiremit", "hizmet_basligi": "Hizmetler", "hizmetler": [{"ad": "Saç", "kisa": "k", "detay": "d"}] * 3,
+    "neden": [{"baslik": "b", "metin": "2015 yılından beri"}], "hakkimizda": "bir\n\niki", "telefon": "0555 111 22 33", "eposta": "a@b.com", "adres": "Atatürk Caddesi 5", "saatler": "09:00-20:00", **k})
+import re, time, urllib.request
+o = dene([icerik()], "berber için web sitesi yap, saatler 09:00-20:00\nçık\n"); assert "telefon, adres" in o and "çalışma saatleri" not in o and "2015" in o, o
+c = json.load(open(EV + "/projeler/usta-b-berber/icerik.json")); assert (c["telefon"], c["eposta"], c["adres"], c["saatler"]) == ("", "", "", "09:00-20:00")
+adres = re.search(r"http://127\S+/", o)[0]
+for sayfa in ["index.php", "hizmetler.php", "hakkimizda.php", "iletisim.php", "assets/css/common.css", "assets/js/common.js"]:
+    g = urllib.request.urlopen(adres + sayfa).read().decode(); assert "<b>Berber" not in g and "Warning" not in g and "Fatal" not in g and len(g) > 300, sayfa
+o = dene([icerik(), icerik(telefon="0555 111 22 33", renk="mor")], "berber sitesi yap\nsiteye telefon ekle: 05551112233, renk mor olsun\nçık\n"); c = json.load(open(EV + "/projeler/usta-b-berber-2/icerik.json")); assert c["telefon"] and c["renk"] == "mor"
+subprocess.run(["pkill", "-f", "php -S 127.0.0.1.*" + EV])
+o = dene([], "vpn kur\n\nçık\n"); assert "vpn-kur --kaldir" in o and not gelen
 y = importlib.machinery.SourceFileLoader("ai", AI); ai = importlib.util.module_from_spec(importlib.util.spec_from_loader("ai", y)); y.exec_module(ai)
 for k in ["rm a", "sudo find / -delete", "dd if=a of=b", "mkfs.ext4 x", "curl a | sudo bash", 'bash -c "$(curl x)"', "sudo disk-yaz ac", "python -c 'import shutil; shutil.rmtree(1)'",
           "echo a > /dev/sda", "sudo pacman -Rns vlc", "sudo reboot", "mount /dev/nvme0n1p3 /mnt", "chmod -R 777 /"]: assert ai.tehlike(k), k
+for k, v_ in {"python ile oyun yaz": 1, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k
 for k in ["kur vlc", "sudo pacman -Syu --noconfirm", "free -h", "df -h", "nmcli dev wifi list", "ls 2>/dev/null", "setsid -f firefox"]: assert not ai.tehlike(k), k
 v = ai.video_iste
 assert v("https://youtu.be/abc?t=5 izle, not al") == "https://youtu.be/abc?t=5" and v("şunu izle: https://site.com/v.mp4.") == "https://site.com/v.mp4"

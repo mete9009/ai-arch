@@ -85,3 +85,8 @@ yt-dlp
 deno
 ffmpeg
 whisper-cpp
+# Kod, site ve VPN skill leri
+php
+wireguard-tools
+qrencode
+openssh

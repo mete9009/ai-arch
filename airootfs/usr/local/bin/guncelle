@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Yapay zekayı, komutları ve hazır skill'leri GitHub'daki son denenmiş sürüme getirir. ~/skills klasörüne dokunmaz.
+set -euo pipefail
+dur() { echo "HATA: $*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+adres="${AI_ARCH_ADRES:-https://codeload.github.com/mete9009/ai-arch/tar.gz/refs/heads/kararli}"
+t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+echo "Yeni sürüm indiriliyor..."
+curl -fsSL --retry 2 --max-time 120 "$adres" -o "$t/a.tgz" || dur "İndiremedim. İnternet bağlı mı?"
+mkdir "$t/a"; tar xzf "$t/a.tgz" -C "$t/a" --strip-components=1
+k="$t/a/airootfs"
+[[ -f "$k/usr/local/bin/ai" ]] || dur "İnen dosya eksik, hiçbir şeyi değiştirmedim."
+for f in "$k"/usr/local/bin/*; do
+  if head -1 "$f" | grep -q python; then python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f"; else bash -n "$f"; fi \
+    || dur "$(basename "$f") bozuk indi, hiçbir şeyi değiştirmedim."
+done
+install -d /usr/share/ai-arch
+rm -rf /usr/share/ai-arch/skills.yeni
+cp -r "$k/usr/share/ai-arch/skills" /usr/share/ai-arch/skills.yeni
+rm -rf /usr/share/ai-arch/skills /usr/share/ai-arch/site
+mv /usr/share/ai-arch/skills.yeni /usr/share/ai-arch/skills
+cp -r "$k/usr/share/ai-arch/site" /usr/share/ai-arch/site
+chown -R root:root /usr/share/ai-arch; chmod -R a+rX /usr/share/ai-arch
+install -o root -g root -m 755 "$k"/usr/local/bin/* /usr/local/bin/
+eksik=()
+while read -r p; do [[ -z "$p" ]] || pacman -Q "$p" >/dev/null 2>&1 || eksik+=("$p"); done < <(grep -vE '^\s*(#|$)' "$t/a/ek-paketler.txt" 2>/dev/null || true)
+if (( ${#eksik[@]} )) && [[ -z "${PAKETSIZ:-}" ]]; then
+  echo "Skill'lerin istediği programlar kuruluyor: ${eksik[*]}"
+  /usr/local/bin/kur "${eksik[@]}" || echo "Bazı programlar kurulamadı, sonra tekrar 'guncelle' yaz."
+fi
+echo "Güncellendi. Skill'ler: $(find /usr/share/ai-arch/skills -name '*.md' -printf '%f ' | sed 's/\.md//g')"
+grep -q cow_label= /proc/cmdline 2>/dev/null || echo "Not: canlı moddasın, kapatınca bu güncelleme silinir."

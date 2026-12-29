@@ -1,0 +1,18 @@
+/* Sadece ana sayfa */
+.giris { position:relative; isolation:isolate; overflow:hidden; min-height:92vh; min-height:92svh; display:flex; align-items:flex-end; background:var(--koyu); color:#fff; padding-block:8rem clamp(3rem,8vh,6rem); }
+.giris-yazi { max-width:56rem; } .giris h1 { font-size:clamp(2.75rem,8.5vw,7rem); } .giris p { max-width:38rem; margin-top:1.5rem; font-size:1.2rem; }
+.dugmeler { display:flex; flex-wrap:wrap; gap:.75rem; }
+.sekil { position:absolute; inset:0; z-index:-1; } .sekil i { position:absolute; border-radius:50%; will-change:transform; }
+.sekil i:nth-child(1) { width:min(78vh,90vw); aspect-ratio:1; right:-12%; top:-14%; background:var(--vurgu); animation:yuz 16s ease-in-out infinite alternate; }
+.sekil i:nth-child(2) { width:min(34vh,46vw); aspect-ratio:1; right:20%; top:34%; background:var(--ikinci); animation:yuz 11s ease-in-out infinite alternate-reverse; }
+.sekil i:nth-child(3) { width:min(110vh,130vw); aspect-ratio:1; right:-28%; top:-30%; border:1.5px solid #ffffff30; }
+@keyframes yuz { to { transform:translate(-7%,9%) scale(1.06); } }
+@media (max-width:760px) { .sekil i:nth-child(2) { right:6%; top:16%; } }
+.ozet { padding-block:clamp(4rem,10vw,8rem); }
+.ozet-liste { list-style:none; padding:0; margin-top:2.5rem; border-top:1px solid var(--cizgi); }
+.ozet-liste a { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:.35rem 2rem; align-items:baseline; padding:1.6rem 0; border-bottom:1px solid var(--cizgi); text-decoration:none; transition:padding .3s,color .3s; }
+.ozet-liste a:hover { padding-left:1rem; color:var(--vurgu); } .ozet-liste strong { font:700 clamp(1.4rem,3vw,2.1rem)/1.15 "Bricolage Grotesque",sans-serif; }
+.neden { background:var(--vurgu); color:var(--vurgu-ust); padding-block:clamp(4rem,9vw,7rem); display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:2.5rem; }
+.neden h2 { grid-column:1/-1; } .neden p { margin-top:.6rem; }
+.cagri { padding-block:clamp(4rem,10vw,8rem); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2rem; }
+@media (max-width:760px) { .ozet-liste a { grid-template-columns:1fr; } }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Yerel yapay zeka ile bilgisayarı yöneten terminal asistanı.
 Her komut ekranda görünür. Silme ve disk işleri, izin ayarı ne olursa olsun onay ister."""
-import glob, itertools, json, os, re, shlex, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 ADRES = os.environ.get("AI_ADRES", "http://127.0.0.1:11434")
 AYAR = os.environ.get("AI_AYAR", "/etc/ai/ayar.conf")
@@ -9,6 +9,8 @@ EV = os.path.expanduser("~")
 KAYIT = EV + "/.config/ai-arch/ayar.json"      # kullanıcının izin seçimi
 SKILLER = [EV + "/skills", os.environ.get("AI_SKILLER", "/usr/share/ai-arch/skills")]
 SES_MODELI = os.environ.get("AI_SES", "/usr/share/ai-arch/ses.bin")
+SITE = os.environ.get("AI_SITE", "/usr/share/ai-arch/site")
+PROJELER = EV + "/projeler"
 SINIR = 4000        # modele geri verilen çıktı (karakter)
 HAFIZA = 16000      # modele giden konuşmanın en fazla uzunluğu (karakter)
 SURE = 900          # bir komutun en uzun süresi (saniye)
@@ -102,6 +104,15 @@ def model_oku():
     return "huihui_ai/qwen3.5-abliterated:4b"
 
 
+def kod_modeli(model):
+    """~/.config/ai-arch/kod-modeli dosyasında ad varsa kod için o model kullanılır."""
+    try:
+        with open(os.path.dirname(KAYIT) + "/kod-modeli", encoding="utf-8") as f:
+            return f.read().strip() or model
+    except OSError:
+        return model
+
+
 def istek(yol, veri=None, sure=900):
     r = urllib.request.Request(ADRES + yol, None if veri is None else json.dumps(veri).encode(),
                                {"Content-Type": "application/json"})
@@ -181,11 +192,11 @@ def kisalt(gecmis):
     return gecmis[:1] + kalan[::-1]
 
 
-def sor(model, gecmis, kalip, yazi="düşünüyor", uzunluk=1200):
+def sor(model, gecmis, kalip, yazi="düşünüyor", uzunluk=1200, baglam=8192):
     """Kalıba uygun cevap gelene kadar en fazla üç kez dener."""
     for isi in (0.2, 0.5, 0.8):
         with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": kisalt(gecmis), "format": kalip, "stream": False,
-                "think": False, "options": {"temperature": isi, "num_predict": uzunluk}}) as c:
+                "think": False, "options": {"temperature": isi, "num_predict": uzunluk, "num_ctx": baglam}}) as c:
             icerik = json.load(c)["message"]["content"]
         try:
             m = json.loads(icerik)
@@ -255,9 +266,16 @@ def tur(model, gecmis):
             sonuc = "Bu komut az önce çalıştı. Eldeki çıktıyla cevap ver."
         elif re.search(r">\s*\S+\.(xlsx|docx|pdf)\b", komut):
             sonuc = "Bu dosya türüne echo ya da > ile yazılmaz, dosya bozulur. Excel için: tablo DOSYA.xlsx \"Başlık1;Başlık2\" \"satır;değer\""
+        elif re.search(r"(?i)\b(your|my)[-_ ]?(server|domain|ip|user|pass\w*|email|token|api)|<[a-z_ -]*(ip|server|sunucu|kullanıcı|şifre|domain)[a-z_ -]*>|sunucu[-_]ip|\bx\.x\.x\.x\b", komut):
+            sonuc = "Bu komutta doldurulmamış örnek bilgi var, çalıştırılmadı. Gerçek bilgiyi kullanıcıdan iste (eylem cevap); uydurma."
         elif onayla(komut, metin):
             sonuc = "KOMUT ÇIKTISI: " + calistir(komut)
             bozuk = "çıkış kodu: 0\n" not in sonuc
+            servis = re.search(r"systemctl\s+(?:--now\s+)?(?:re)?(?:start|enable)\s+(?:--now\s+)?([\w@.-]+)", komut)
+            if servis:
+                p = subprocess.run(["systemctl", "is-active", "--", servis[1]], capture_output=True, text=True)
+                sonuc += f"\nSERVİS KONTROLÜ: {servis[1]} şu an {p.stdout.strip()}"
+                bozuk = bozuk or p.returncode != 0
             if not bozuk:
                 calisan.append(komut)
             else:
@@ -382,6 +400,219 @@ def excel(model, gecmis, soru):
         subprocess.Popen(["setsid", "-f", "libreoffice", "--calc", yol], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print(f"\n{Y}Hazır: {yol}{N}")
     return f"Excel dosyası hazırlandı: {yol}\n{'; '.join(m['basliklar'])}\n" + "\n".join("; ".join(s) for s in satir[:30])
+
+
+# ---------------------------------------------------------------- kod ve site
+
+son_proje = None      # (klasör, tür): "şunu değiştir" denince üzerinde çalışılan proje
+
+
+def soru_mu(k):
+    return re.search(r"(misin|mısın|musun|müsün|biliyor|bilir mi|nedir|ne demek|nasıl)\b", k)
+
+
+def kod_iste(soru):
+    k = kucuk(soru)
+    if soru_mu(k) or re.search(r"\bkur\b|skill", k):
+        return False
+    return (re.search(r"\b(python|php|kod|script|betik|oyun|bot|program|uygulama)", k) and re.search(r"yaz|yap|oluştur|kodla|geliştir|hazırla", k))
+
+
+def duzelt_iste(soru):
+    return son_proje and not soru_mu(kucuk(soru)) and re.search(r"ekle|değiştir|düzelt|kaldır|olsun|çalışmıyor|hata ver", kucuk(soru)) \
+        and re.search(r"kod|proje|program|oyun|site|sayfa|onu|bunu|renk|başlık|buton|hata|telefon|adres", kucuk(soru))
+
+
+def yeni_klasor(ad):
+    yol, i = f"{PROJELER}/{dosya_adi(ad)}", 2
+    while os.path.exists(yol):
+        yol, i = f"{PROJELER}/{dosya_adi(ad)}-{i}", i + 1
+    os.makedirs(yol)
+    return yol
+
+
+def denet(yol, ad):
+    """Dosyayı çalıştırmadan yazım hatasına bakar; hata metnini ya da boş yazı döndürür."""
+    if ad.endswith(".py"):
+        p = subprocess.run([sys.executable, "-c", "import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])", yol], capture_output=True, text=True)
+    elif ad.endswith(".php") and shutil.which("php"):
+        p = subprocess.run(["php", "-l", yol], capture_output=True, text=True)
+    else:
+        return ""
+    return (p.stderr or p.stdout).strip()[-1500:] if p.returncode else ""
+
+
+def kod(model, gecmis, soru, klasor=None):
+    """Projeyi yazar, dener, hata çıkarsa hatayı modele gösterip en fazla üç kez düzelttirir."""
+    global son_proje
+    eski = ""
+    if klasor:
+        for ad in sorted(os.listdir(klasor)):
+            if ad.endswith((".py", ".php", ".html", ".css", ".js", ".json", ".txt")) and os.path.isfile(f"{klasor}/{ad}"):
+                with open(f"{klasor}/{ad}", encoding="utf-8", errors="replace") as f:
+                    eski += f"\n### {ad}\n{f.read()[:9000]}"
+    kalip = nesne(proje=YAZI, dosyalar={"type": "array", "minItems": 1, "maxItems": 5, "items": nesne(ad=YAZI, icerik=YAZI)}, baslat=YAZI, aciklama=YAZI)
+    mesaj = [{"role": "system", "content":
+        "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
+        "Python 3 kullan, sadece standart kütüphane; pencere gerekiyorsa tkinter. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
+        "geçir, veritabanı gerekirse PDO ile sqlite. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
+        "giriş, eksik dosya) yakala. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
+        "ad: klasörsüz dosya adı. baslat: çalıştırılacak dosyanın adı. aciklama: ne yaptığı, bir cümle."},
+        {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
+    for deneme in range(4):
+        m = sor(model, mesaj, kalip, "kod yazıyor" if not deneme else "hatayı düzeltiyor", 6000, 16384)
+        if not m or not m["dosyalar"]:
+            print(f"{S}Kodu yazamadım. İşi daha küçük parçaya bölüp ister misin?{N}")
+            return "Kod yazılamadı."
+        klasor = klasor or yeni_klasor(m["proje"])
+        adlar, hata = [], ""
+        for d in m["dosyalar"]:
+            ad = os.path.basename(str(d["ad"]).strip())
+            if not re.fullmatch(r"\w[\w.-]*\.(py|php|html|css|js|json|txt|md|sql|csv)", ad):
+                continue
+            with open(f"{klasor}/{ad}", "w", encoding="utf-8") as f:
+                f.write(str(d["icerik"]).rstrip() + "\n")
+            adlar.append(ad)
+            hata = hata or denet(f"{klasor}/{ad}", ad)
+        baslat = os.path.basename(str(m["baslat"]))
+        if not os.path.isfile(f"{klasor}/{baslat}"):
+            baslat = next((a for a in adlar if a.endswith((".py", ".php", ".html"))), "")
+        if not baslat:
+            hata = hata or "Çalıştırılacak dosya yok."
+        with open(f"{klasor}/{baslat}", encoding="utf-8") if baslat else open(os.devnull) as f:
+            metin = f.read()
+        print(f"{G}{klasor}: {', '.join(adlar)}{N}")
+        elle = re.search(r"\binput\(|tkinter|pygame|curses|serve_forever|while True", metin)
+        risk = tehlike("\n".join(str(d["icerik"]) for d in m["dosyalar"]))
+        if not hata and baslat.endswith(".py") and not elle:
+            if onayla_proje(f"python {baslat}", risk):
+                sonuc = calistir(f"cd {shlex.quote(klasor)} && timeout 60 python {shlex.quote(baslat)}")
+                hata = "" if "çıkış kodu: 0\n" in sonuc else sonuc
+        if not hata:
+            break
+        print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(hata.strip().splitlines()[-1])[:200]}")
+        mesaj = mesaj[:2] + [{"role": "assistant", "content": json.dumps(m, ensure_ascii=False)},
+                             {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle yeniden yaz."}]
+    son_proje = (klasor, "kod")
+    if hata:
+        print(f"{S}Çalışır hale getiremedim. Dosyalar {klasor} içinde; hatayı bana 'şu hatayı düzelt: ...' diye yazabilirsin.{N}")
+        return f"Proje {klasor} yazıldı ama hata veriyor: {hata[-300:]}"
+    print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}")
+    if baslat.endswith(".py"):
+        print(f"Çalıştırmak için: python {klasor}/{baslat}")
+        if elle and onayla_proje(f"python {baslat}", risk, True):
+            subprocess.run([sys.executable, baslat], cwd=klasor)
+    elif baslat:
+        web_ac(klasor, baslat)
+    return f"Proje yazıldı: {klasor} ({', '.join(adlar)}). {m['aciklama']}"
+
+
+def onayla_proje(komut, risk, sor_=False):
+    if risk:
+        print(f"{K}DİKKAT: bu kodun içinde şunlar var: {', '.join(risk)}.{N}")
+        return input("Yine de çalışsın istiyorsan EVET yaz: ").strip() == "EVET"
+    return (izin == "otomatik" and not sor_) or evet(f"Şimdi çalıştırayım mı? ({komut}) [e/h] ")
+
+
+def web_ac(klasor, sayfa="index.php"):
+    """Siteyi sadece bu bilgisayardan görülecek şekilde açar."""
+    if not shutil.which("php"):
+        print(f"{S}Siteyi açmak için PHP lazım: kur php (ya da guncelle){N}")
+        return
+    for port in range(8000, 8020):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)):
+                break
+    p = subprocess.Popen(["php", "-S", f"127.0.0.1:{port}", "-t", klasor], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    adres = f"http://127.0.0.1:{port}/{sayfa}"
+    for _ in range(20):
+        time.sleep(0.2)
+        try:
+            urllib.request.urlopen(adres, timeout=5).read()
+            break
+        except urllib.error.HTTPError as h:
+            print(f"{S}Sayfa hata veriyor ({h.code}). 'hatayı düzelt' dersen bakarım.{N}")
+            break
+        except OSError:
+            if p.poll() is not None:
+                print(f"{S}Siteyi açamadım.{N}")
+                return
+    print(f"{Y}Site açık: {adres}{N}\n{G}Sadece bu bilgisayardan görünür, bilgisayar kapanınca kapanır.{N}")
+    if os.environ.get("DISPLAY") and shutil.which("firefox"):
+        subprocess.Popen(["setsid", "-f", "firefox", adres], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def site_iste(soru):
+    k = kucuk(soru)
+    return (re.search(r"\b(web ?site|site(si|yi)?\b|web sayfa|tanıtım sayfa|landing)", k) and re.search(r"yap|oluştur|hazırla|tasarla|kur\b", k) and not soru_mu(k))
+
+
+RENKLER = ["orman", "gece", "kiremit", "deniz", "kahve", "mor"]
+
+
+def site(model, gecmis, soru, klasor=None):
+    """Tasarım hazırdır; model sadece yazıları ve rengi seçer. Kullanıcının vermediği telefon, adres, sayı siteye konmaz."""
+    global son_proje
+    eski = {}
+    if klasor:
+        with open(klasor + "/icerik.json", encoding="utf-8") as f:
+            eski = json.load(f)
+    kisa = lambda n: {"type": "string", "maxLength": n}
+    m = sor(model, [{"role": "system", "content":
+        "Bir işletme ya da kişi için Türkçe web sitesi yazıları hazırlıyorsun. Doğal, somut ve düzgün Türkçe yaz; boş övgü (en iyi, lider, kaliteli) kullanma. "
+        "Kullanıcının vermediği bilgiyi uydurma: yıl, müşteri sayısı, ödül, fiyat, telefon, adres, çalışma saati yazma; verilmediyse o alanı boş bırak. "
+        "ad: işletme adı, verilmediyse işe uygun kısa bir ad. slogan: ana başlık, en fazla 7 kelime. tanitim: 1-2 cümle. "
+        "hizmet_basligi: Hizmetler, Menü, Ürünler ya da Çalışmalar. hizmetler: 3-6 tane; kisa bir cümle, detay 2-3 cümle. neden: 3 somut sebep. "
+        "hakkimizda: iki kısa paragraf. renk: işe uyan. orman=yeşil, gece=koyu mavi, kiremit=kırmızı, deniz=turkuaz, kahve=kahverengi, mor. "
+        "Var olan içerik verildiyse sadece istenen değişikliği yap, gerisini aynen koru."},
+        {"role": "user", "content": (f"VAR OLAN İÇERİK: {json.dumps(eski, ensure_ascii=False)}\n\nDEĞİŞİKLİK: " if eski else "") + soru}],
+        nesne(ad=kisa(60), slogan=kisa(90), tanitim=kisa(300), renk={"type": "string", "enum": RENKLER}, hizmet_basligi=kisa(30),
+              hizmetler={"type": "array", "minItems": 3, "maxItems": 6, "items": nesne(ad=kisa(60), kisa=kisa(160), detay=kisa(500))},
+              neden={"type": "array", "maxItems": 3, "items": nesne(baslik=kisa(60), metin=kisa(250))},
+              hakkimizda=kisa(1200), telefon=kisa(30), eposta=kisa(80), adres=kisa(200), saatler=kisa(100)), "siteyi hazırlıyor", 4000)
+    if not m:
+        print(f"{S}Siteyi hazırlayamadım, bir daha dener misin?{N}")
+        return "Site hazırlanamadı."
+    verilen = kucuk(soru + json.dumps(eski, ensure_ascii=False))
+    rakam = lambda x: re.sub(r"\D", "", x)
+    if len(rakam(m["telefon"])) < 7 or rakam(m["telefon"])[-10:] not in rakam(verilen):
+        m["telefon"] = ""
+    if kucuk(m["eposta"]) not in verilen or "@" not in m["eposta"]:
+        m["eposta"] = ""
+    for alan in ("adres", "saatler"):
+        kel = kelimeler(m[alan])
+        if not (kel or rakam(m[alan])) or any(x not in verilen for x in kel) or any(x not in verilen for x in re.findall(r"\d+", m[alan])):
+            m[alan] = ""
+    yazilar = json.dumps({a: v for a, v in m.items() if a not in ("telefon", "adres", "saatler")}, ensure_ascii=False)
+    supheli = sorted({x for x in re.findall(r"\d+", yazilar) if x not in verilen})
+    if not klasor:
+        klasor = yeni_klasor(m["ad"])
+        shutil.copytree(SITE, klasor, dirs_exist_ok=True)
+    with open(klasor + "/icerik.json", "w", encoding="utf-8") as f:
+        json.dump(m, f, ensure_ascii=False, indent=2)
+    son_proje = (klasor, "site")
+    print(f"\n{Y}{goster(m['ad'])} sitesi hazır: ana sayfa, {goster(m['hizmet_basligi'])}, Hakkımızda, İletişim.{N}\nKlasör: {klasor}\n"
+          f"{G}Yazılar icerik.json içinde. Değiştirmek için bana yaz: 'sitede rengi mor olsun', 'siteye telefon ekle: ...'{N}")
+    eksik = [ad for alan, ad in (("telefon", "telefon"), ("adres", "adres"), ("saatler", "çalışma saatleri")) if not m[alan]]
+    if eksik:
+        print(f"{S}Vermediğin için koymadım: {', '.join(eksik)}.{N}")
+    if supheli:
+        print(f"{S}Yazılarda senin vermediğin sayılar var, kontrol et: {', '.join(supheli)}{N}")
+    web_ac(klasor)
+    return f"Site hazır: {klasor}. Ad: {m['ad']}, renk: {m['renk']}."
+
+
+def vpn():
+    print("Kendi sunucuna (VPS) WireGuard VPN kurarım, sonunda telefona okutacağın QR kodu çıkar.\n"
+          f"{G}Debian ya da Ubuntu olmalı. Sunucudaki sitelerine dokunmaz; VPN servisi ve onun güvenlik duvarı kurallarını ekler.\n"
+          f"Geri almak için: vpn-kur --kaldir KULLANICI@SUNUCU{N}")
+    hedef = input("Sunucu adresi (örnek: root@ADRES, vazgeçmek için boş bırak): ").strip()
+    if not hedef:
+        return "VPN kurulumundan vazgeçildi."
+    ad = input("Cihaz adı [telefon]: ").strip() or "telefon"
+    p = subprocess.run(["vpn-kur", hedef, ad])
+    return "VPN kuruldu ve QR kodu gösterildi." if p.returncode == 0 else "VPN kurulumu tamamlanmadı."
 
 
 # ---------------------------------------------------------------- video notu
@@ -538,10 +769,13 @@ def izin_sec():
 def yardim():
     print(f"""{M}Ne istediğini düz yazman yeterli.{N} Örnekler:
   gider tablosu için excel dosyası yap
+  python ile sayı tahmin oyunu yaz
+  berber için web sitesi yap      (sonra: sitede rengi mor olsun)
+  vpn kur
   https://youtu.be/... izle, önemli yerleri not al
   bunu skill yap          (az önce yaptığımızı öğrenir)
   skill yap: ...          (tarif ettiğin işi öğrenir)
-Kısa komutlar: skiller, izin, yeni, yardım, çık""")
+Kısa komutlar: güncelle, skiller, izin, yeni, yardım, çık""")
 
 
 def kaydet(gecmis, soru, metin):
@@ -567,9 +801,21 @@ def isle(model, gecmis, soru):
         return
     if len(k) < 160 and re.search(r"^(sen )?(kimsin|adın ne|ismin ne)|neler yapabil|ne işe yar|görevin(i| ne)", k):
         metin = ("Ben ai-arch, bu bilgisayarın içinde internetsiz çalışan yardımcısıyım. Program kurarım, Excel ve dosya hazırlarım, "
-                 "wifi ve ayar işlerine bakarım, videodaki konuşmadan not çıkarırım, yeni işleri skill olarak öğrenirim. Ne yapalım?")
+                 "Python ve PHP kodu yazarım, web sitesi ve VPN kurarım, wifi ve ayar işlerine bakarım, videodaki konuşmadan not çıkarırım, yeni işleri skill olarak öğrenirim. Ne yapalım?")
         print(f"\n{Y}{metin}{N}")
         kaydet(gecmis, soru, metin)
+        return
+    if re.search(r"\bvpn", k) and re.search(r"kur|aç|yap|oluştur|link", k) and not soru_mu(k):
+        kaydet(gecmis, soru, vpn())
+        return
+    if site_iste(soru):
+        kaydet(gecmis, soru, site(model, gecmis, soru))
+        return
+    if duzelt_iste(soru):
+        kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model, gecmis, soru, son_proje[0]))
+        return
+    if kod_iste(soru) and not excel_iste(soru):
+        kaydet(gecmis, soru, kod(kod_modeli(model), gecmis, soru))
         return
     if excel_iste(soru):
         kaydet(gecmis, soru, excel(model, gecmis, soru))
@@ -590,7 +836,7 @@ def main():
     if not {model.lower(), model.lower() + ":latest"} & set(varlar):
         indir(model)
     print(f"{M}Selam! Ben ai-arch, bu bilgisayarın yardımcısıyım.{N}\n"
-          "Program kurarım, Excel ve dosya hazırlarım, ayarlarını yaparım, video izleyip not çıkarırım.")
+          "Program kurarım, kod yazarım, web sitesi ve Excel hazırlarım, video izleyip not çıkarırım.")
     try:
         with open(KAYIT, encoding="utf-8") as f:
             izin = "otomatik" if json.load(f)["izin"] == "otomatik" else "sor"
@@ -620,6 +866,10 @@ def main():
             continue
         if k in ("yardım", "yardim"):
             yardim()
+            continue
+        if k in ("güncelle", "guncelle"):
+            if subprocess.run(["guncelle"]).returncode == 0:
+                os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
             continue
         bas = len(gecmis)
         try:

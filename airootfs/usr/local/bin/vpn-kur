@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Kendi sunucuna WireGuard VPN kurar, telefonun için QR kod verir.
+# Kullanım: vpn-kur KULLANICI@SUNUCU [cihaz-adı]      Kaldırmak: vpn-kur --kaldir KULLANICI@SUNUCU
+# Cihazın gizli anahtarı bu bilgisayarda üretilir, sunucuya gönderilmez.
+set -euo pipefail
+dur() { echo "HATA: $*" >&2; exit 1; }
+kaldir=; [[ "${1:-}" == --kaldir ]] && { kaldir=1; shift; }
+hedef="${1:-}"; ad="${2:-telefon}"; port="${VPN_PORT:-51820}"
+[[ "$hedef" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.:_-]+$ ]] || dur "Kullanım: vpn-kur root@SUNUCU_ADRESI [cihaz-adı]"
+[[ "$ad" =~ ^[a-zA-Z0-9_-]{1,30}$ ]] || dur "Cihaz adı sadece harf, rakam, - ve _ olabilir."
+for p in ssh wg qrencode; do command -v $p >/dev/null || dur "$p yok. Önce: guncelle"; done
+sunucu="${hedef#*@}"
+read -ra ssh_ek <<<"${VPN_SSH:-}"
+
+uzak() { cat <<'U'
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "HATA: yönetici yetkisi yok"; exit 1; }
+islem="$1" pub="$2" ad="$3" port="$4" c=/etc/wireguard/ai-arch.conf
+if [ "$islem" = kaldir ]; then
+  systemctl disable --now wg-quick@ai-arch 2>/dev/null || true
+  rm -f "$c" /etc/sysctl.d/99-ai-arch-vpn.conf
+  command -v ufw >/dev/null && ufw delete allow "$port/udp" >/dev/null 2>&1 || true
+  echo "VPN kaldırıldı."; exit 0
+fi
+command -v apt-get >/dev/null || { echo "HATA: bu sunucu Debian/Ubuntu değil"; exit 1; }
+command -v wg-quick >/dev/null && command -v iptables >/dev/null || { export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null; apt-get install -yq wireguard iptables >/dev/null; }
+umask 077
+if [ ! -f "$c" ]; then
+  if ss -Hlun "sport = :$port" | grep -q .; then echo "HATA: $port/udp sunucuda başka bir program tarafından kullanılıyor"; exit 1; fi
+  if ip -4 route | grep -q '^10\.66\.66\.'; then echo "HATA: 10.66.66.x ağı sunucuda kullanılıyor"; exit 1; fi
+  dis="$(ip -4 route show default | awk '{for(i=1;i<NF;i++) if($i=="dev"){print $(i+1); exit}}')"
+  [ -n "$dis" ] || { echo "HATA: internet arayüzü bulunamadı"; exit 1; }
+  cat > "$c" <<K
+[Interface]
+Address = 10.66.66.1/24
+ListenPort = $port
+PrivateKey = $(wg genkey)
+PostUp = iptables -I FORWARD 1 -i %i -o $dis -j ACCEPT; iptables -I FORWARD 1 -i $dis -o %i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -t nat -A POSTROUTING -s 10.66.66.0/24 -o $dis -j MASQUERADE; iptables -I INPUT 1 -p udp --dport $port -j ACCEPT
+PostDown = iptables -D FORWARD -i %i -o $dis -j ACCEPT; iptables -D FORWARD -i $dis -o %i -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -t nat -D POSTROUTING -s 10.66.66.0/24 -o $dis -j MASQUERADE; iptables -D INPUT -p udp --dport $port -j ACCEPT
+K
+fi
+echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-ai-arch-vpn.conf; chmod 644 /etc/sysctl.d/99-ai-arch-vpn.conf
+sysctl -qw net.ipv4.ip_forward=1
+grep -qx "# cihaz: $ad" "$c" && { echo "HATA: '$ad' adlı cihaz zaten var, başka ad ver"; exit 1; }
+n=2; while grep -q "10\.66\.66\.$n/32" "$c"; do n=$((n+1)); done; [ "$n" -lt 255 ]
+printf '\n# cihaz: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.66.66.%s/32\n' "$ad" "$pub" "$n" >> "$c"
+if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow "$port/udp" >/dev/null; fi
+systemctl enable wg-quick@ai-arch >/dev/null 2>&1
+systemctl restart wg-quick@ai-arch
+systemctl is-active --quiet wg-quick@ai-arch || { echo "HATA: VPN servisi açılmadı"; journalctl -u wg-quick@ai-arch -n 15 --no-pager; exit 1; }
+port="$(awk '$1=="ListenPort"{print $3}' "$c")"
+echo "AIARCH $(wg show ai-arch public-key) 10.66.66.$n $port"
+U
+}
+islem=kur; pub=-
+if [[ -n "$kaldir" ]]; then islem=kaldir; else ozel="$(wg genkey)"; pub="$(wg pubkey <<<"$ozel")"; fi
+echo "$sunucu adresine bağlanıyorum. Sorarsa sunucunun şifresini yaz (ekranda görünmez)."
+kod="$(uzak | base64 -w0)"
+sudo_=; [[ "$hedef" == root@* ]] || sudo_="sudo"
+t="$(mktemp)"; trap 'rm -f "$t"' EXIT
+ssh -t "${ssh_ek[@]}" "$hedef" "f=\$(mktemp) && echo $kod | base64 -d > \$f && $sudo_ bash \$f $islem '$pub' '$ad' $port; r=\$?; rm -f \$f; exit \$r" | tee "$t" || true
+[[ -n "$kaldir" ]] && exit 0
+read -r _ spub ip sport < <(tr -d '\r' < "$t" | grep '^AIARCH') || dur "Kurulum tamamlanmadı, yukarıdaki yazıya bak."
+umask 077; mkdir -p ~/vpn; conf=~/vpn/"$ad".conf
+cat > "$conf" <<K
+[Interface]
+PrivateKey = $ozel
+Address = $ip/32
+DNS = 1.1.1.1
+
+[Peer]
+PublicKey = $spub
+Endpoint = $sunucu:$sport
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25
+K
+echo; qrencode -t ansiutf8 < "$conf"
+cat <<K
+VPN sunucuda çalışıyor. Telefonda:
+ 1. WireGuard uygulamasını kur (ücretsiz, App Store / Google Play).
+ 2. + düğmesi > QR koddan oluştur > yukarıdaki kodu okut.
+ 3. Anahtarı aç. Kontrol: telefonda "ip adresim" ara, $sunucu görünmeli.
+Bağlanmazsa sunucu firmanın panelinden $sport/UDP kapısını aç.
+QR kodu ve $conf dosyası gizlidir, kimseyle paylaşma. Her cihaz için ayrı çalıştır: vpn-kur $hedef laptop
+K
