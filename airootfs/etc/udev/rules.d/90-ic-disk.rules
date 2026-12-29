@@ -1,0 +1,2 @@
+# Bilgisayarın iç diskleri (Windows) salt okunur başlar; açmak için: sudo disk-yaz ac
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd*|nvme*", ENV{ID_BUS}!="usb", RUN+="/usr/bin/blockdev --setro /dev/%k"

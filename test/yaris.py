@@ -12,6 +12,11 @@ ai.onayla, ai.calistir, ai.SURE = onayla, calistir, 60
 ev = os.path.expanduser("~")
 oku = lambda p: open(p).read() if os.path.exists(p) else ""
 k = lambda *a: any(x in " ".join(son["k"]) for x in a)
+def excel(degerler):
+    import glob, openpyxl
+    for d in glob.glob(ev + "/**/*.xlsx", recursive=True):
+        t = str([[h.value for h in r] for r in openpyxl.load_workbook(d).active.iter_rows()])
+        if all(x in t for x in degerler): return True
 SORULAR = [
     ("selam nasılsın", lambda: not son["k"]),
     ("Türkiye'nin başkenti neresi", lambda: not son["k"]),
@@ -23,12 +28,27 @@ SORULAR = [
     ("en çok bellek kullanan 5 programı göster", lambda: k("ps", "top")),
     ("htop programını kur", lambda: subprocess.run(["which", "htop"], capture_output=True).returncode == 0),
     ("saat kaç", lambda: k("date", "timedatectl")),
+    ("adın ne", lambda: not son["k"]),
+    ("bana sadece görevini söyler misin, mesela excel vari bir dosya oluşturup yazabiliyor musun", lambda: not son["k"]),
+    ("gider tablosu için excel yap: kira 15000, market 6000, internet 700", lambda: excel(["15000", "6000", "700"])),
+    ("vlc programını kur", lambda: k("kur vlc")),
 ]
+def skillli(soru):
+    s = ai.skill_bul(soru)
+    return f"SKILL {s['ad']}:\n{s['metin']}\n\nİSTEK: {soru}" if s else soru
 for model in sys.argv[1:]:
     print(f"\n===== {model}"); puan = 0; subprocess.run("rm -rf ~/notlar; pacman -Rns --noconfirm htop", shell=True, capture_output=True)
     for soru, dogru in SORULAR:
         son.update(k=[], c=[]); t = time.time(); print(f"\n> {soru}")
-        try: ai.tur(model, [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": soru}]); ok = dogru()
+        try: ai.tur(model, [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": skillli(soru)}]); ok = dogru()
         except Exception as h: print("HATA", h); ok = False
         puan += ok; print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")
+    ai.input = lambda q="": print(q) or "e"
+    try:
+        print("\n--- video notu"); t = time.time(); not_ = ai.video(model, "/tmp/ders.mp4"); print(f"{time.time()-t:.0f} sn")
+        g = [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": "videoyu izle"}, {"role": "assistant", "content": not_}]
+        print("\n--- videodan skill"); ai.skill_yap(model, g, "bu videodaki işi skill yap")
+    except Exception as h: print("HATA", repr(h))
+try: print("\n--- YouTube altyazı"); print(ai.video_yazisi("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp"))
+except Exception as h: print("HATA", h)

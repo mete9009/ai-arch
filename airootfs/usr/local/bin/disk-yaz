@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Bilgisayarın iç diskleri (Windows) varsayılan olarak salt okunurdur. Bu komut onu açar ya da kapatır.
+set -euo pipefail
+[[ $EUID -eq 0 ]] || { echo "sudo disk-yaz ac | kapat"; exit 1; }
+case "${1:-}" in
+  ac) secenek=--setrw
+      echo "Windows diskine yazma açılacak. Yanlış bir komut Windows'taki dosyalarını silebilir."
+      read -rp "Devam için EVET yaz: " c; [[ "$c" == EVET ]] || exit 1 ;;
+  kapat) secenek=--setro ;;
+  *) echo "sudo disk-yaz ac | kapat"; exit 1 ;;
+esac
+lsblk -dnpo NAME,TYPE,TRAN | awk '$2=="disk" && $3!="usb" && $1 !~ /loop|zram|sr/{print $1}' | while read -r d; do
+  lsblk -nrpo NAME "$d" | while read -r b; do blockdev "$secenek" "$b"; done
+  echo "$d: tamam"
+done

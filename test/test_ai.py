@@ -1,10 +1,14 @@
 """Sahte Ollama sunucusuyla 'ai' programını dener. Çalıştır: python3 test/test_ai.py"""
-import http.server, json, os, subprocess, sys, tempfile, threading
-AI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../airootfs/usr/local/bin/ai")
+import http.server, importlib.machinery, importlib.util, json, os, subprocess, sys, tempfile, threading
+BURA = os.path.dirname(os.path.abspath(__file__))
+AI = BURA + "/../airootfs/usr/local/bin/ai"
+sys.dont_write_bytecode = True
+EV = tempfile.mkdtemp()
+os.environ["HOME"], os.environ["AI_SKILLER"] = EV, BURA + "/../airootfs/usr/share/ai-arch/skills"
 gelen = []
 
-def cevap(eylem, metin, komut=""):
-    return {"role": "assistant", "content": json.dumps({"eylem": eylem, "metin": metin, "komut": komut})}
+def ham(o): return {"role": "assistant", "content": json.dumps(o)}
+def cevap(eylem, metin, komut=""): return ham({"eylem": eylem, "metin": metin, "komut": komut})
 def cagri(k): return cevap("komut", "deneme", k)
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -20,22 +24,61 @@ class H(http.server.BaseHTTPRequestHandler):
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=s.serve_forever, daemon=True).start()
 
-def dene(cevaplar, girdi):
+def dene(cevaplar, girdi, izin="sor"):
+    ayar = EV + "/.config/ai-arch/ayar.json"
+    if izin:
+        os.makedirs(os.path.dirname(ayar), exist_ok=True); json.dump({"izin": izin}, open(ayar, "w"))
+    elif os.path.exists(ayar): os.remove(ayar)
     H.cevaplar = cevaplar + [cevap("cevap", "bitti")]; gelen.clear()
     p = subprocess.run([sys.executable, AI], input=girdi, text=True, capture_output=True, timeout=60,
                        env={**os.environ, "AI_ADRES": f"http://127.0.0.1:{s.server_port}"})
-    assert p.returncode == 0, p.stderr
+    assert p.returncode == 0 and "Traceback" not in p.stderr, p.stderr
     return p.stdout
 
-d = tempfile.mkdtemp(); f = d + "/x"
+son = lambda: gelen[-1]["messages"][-1]["content"]
+f = EV + "/x"
 yap = lambda: open(f, "w").close()
-o = dene([cagri("echo merhaba-$((40+2))")], "selam\ne\nçık\n")
-assert "merhaba-42" in o and "merhaba-42" in gelen[-1]["messages"][-1]["content"]
-o = dene([cagri(f"touch {f}")], "a\nh\nçık\n"); assert not os.path.exists(f) and "reddetti" in gelen[-1]["messages"][-1]["content"]
-yap(); o = dene([cagri(f"rm -rf {f}")], "a\ne\nçık\n"); assert os.path.exists(f) and "DİKKAT" in o   # 'e' yetmez
-o = dene([cagri(f"rm -rf {f}")], "a\nEVET\nçık\n"); assert not os.path.exists(f)
-o = dene([cagri("echo gizli\r\x1b[2Kls")], "a\nh\nçık\n"); assert "\x1b[2K" not in o and "\\x1b" in o   # gizli karakter
-o = dene([{"role": "assistant", "content": "bozuk"}], "a\nçık\n"); assert "anlaşılır" in o
-o = dene([cagri("echo bir"), cagri("echo bir")], "a\ne\nçık\n"); assert "az önce" in gelen[-1]["messages"][-1]["content"]
-o = dene([cagri("echo x")] , "a\n"); assert not H.cevaplar == []                                      # girdi biterse çalıştırma
+o = dene([cagri("echo merhaba-$((40+2))")], "selam\ne\nçık\n"); assert "merhaba-42" in o and "merhaba-42" in son()
+o = dene([cagri(f"touch {f}")], "a\nh\nçık\n"); assert not os.path.exists(f) and "reddetti" in son()
+# izin otomatikken normal iş sormadan çalışır, silme yine EVET ister
+o = dene([cagri(f"touch {f}")], "a\nçık\n", "otomatik"); assert os.path.exists(f) and "Çalıştırayım" not in o
+o = dene([cagri(f"rm {f}")], "a\ne\nçık\n", "otomatik"); assert os.path.exists(f) and "DİKKAT" in o
+o = dene([cagri(f"rm -rf {f}")], "a\nEVET\nçık\n", "otomatik"); assert not os.path.exists(f)
+# ilk açılışta izin sorar ve hatırlar
+o = dene([cagri(f"touch {f}")], "e\na\nçık\n", None); assert os.path.exists(f) and "Selam" in o
+assert json.load(open(EV + "/.config/ai-arch/ayar.json"))["izin"] == "otomatik"
+o = dene([cagri("echo gizli\r\x1b[2Kls")], "a\nh\nçık\n"); assert "\x1b[2K" not in o and "\\x1b" in o
+# bozuk cevapta kendisi tekrar dener
+bozuk = {"role": "assistant", "content": '{"eylem": "ko'}
+o = dene([bozuk, bozuk], "a\nçık\n"); assert "bitti" in o and len(gelen) == 3
+o = dene([bozuk, bozuk, bozuk], "a\nçık\n"); assert "toparlayamadım" in o
+o = dene([cagri("echo bir"), cagri("echo bir")], "a\ne\nçık\n"); assert "az önce" in son()
+o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "çıkış kodu: 3" in son()
+o = dene([cagri("echo x")], "a\n"); assert H.cevaplar != []
+# hazır skill isteğe eklenir, sohbet mesajına eklenmez
+o = dene([], "bana gider tablosu yap\nçık\n"); assert "[skill: excel]" in o and "openpyxl" in son()
+o = dene([], "nasılsın\nçık\n"); assert "[skill" not in o
+# skill yazma: onaysız kaydetmez, onaylayınca kaydeder ve kullanır
+yeni = ham({"ad": "Kahve Saati", "aciklama": "Kahve\nhatırlatır", "anahtar": ["kahve", "mola"], "adimlar": ["1. echo kahve", "Söyle"]})
+yol = EV + "/skills/kahve-saati.md"
+o = dene([yeni], "skill yap: kahve molası\nh\nçık\n", "otomatik"); assert not os.path.exists(yol)
+o = dene([yeni], "skill yap: kahve molası\ne\nskiller\nkahve ister misin\nçık\n", "otomatik")
+assert "1. echo kahve\n2. Söyle" in open(yol).read() and "[skill: kahve-saati]" in o and "Kahve hatırlatır" in o
+o = dene([cagri("echo 1"), cagri("echo 2"), cagri("echo 3"), cevap("cevap", "oldu"), yeni], "yap bunu\ne\nh\nçık\n", "otomatik"); assert "öğreneyim mi" in o and "Yeni skill" in o
+
+y = importlib.machinery.SourceFileLoader("ai", AI); ai = importlib.util.module_from_spec(importlib.util.spec_from_loader("ai", y)); y.exec_module(ai)
+for k in ["rm a", "sudo find / -delete", "dd if=a of=b", "mkfs.ext4 x", "curl a | sudo bash", 'bash -c "$(curl x)"', "sudo disk-yaz ac", "python -c 'import shutil; shutil.rmtree(1)'",
+          "echo a > /dev/sda", "sudo pacman -Rns vlc", "sudo reboot", "mount /dev/nvme0n1p3 /mnt", "chmod -R 777 /"]: assert ai.tehlike(k), k
+for k in ["kur vlc", "sudo pacman -Syu --noconfirm", "free -h", "df -h", "nmcli dev wifi list", "ls 2>/dev/null", "setsid -f firefox"]: assert not ai.tehlike(k), k
+v = ai.video_iste
+assert v("https://youtu.be/abc?t=5 izle, not al") == "https://youtu.be/abc?t=5" and v("şunu izle: https://site.com/v.mp4.") == "https://site.com/v.mp4"
+assert v("https://github.com/a/b indir") is None and v("'~/ders 1.mp4' videosunu özetle") == "~/ders 1.mp4" and v("ses.wav nerede") is None
+open(f, "w").write("1\n00:00:01,000 --> 00:00:03,000\nmerhaba\n\n2\n00:00:02,500 --> 00:00:05,000\nmerhaba\nbugün <c>arch</c> kuracağız\n\n3\n01:02:05,000 --> 01:02:09,000\nbugün arch kuracağız\nsonra bitti\n")
+assert ai.altyazi_oku(f) == [(1, "merhaba"), (2, "bugün arch kuracağız"), (3725, "sonra bitti")], ai.altyazi_oku(f)
+# video notu: uydurma zaman, parçanın başına çekilir
+yazi = [(i * 10, "önemli bir cümle burada geçiyor") for i in range(300)]
+ai.video_yazisi = lambda k, t: ("Deneme: Video?", yazi)
+ai.sor = lambda m, g, kalip, *a: {"ozet": "özet"} if "ozet" in kalip["properties"] else {"notlar": [{"zaman": "[99:99:99]", "bilgi": "bilgi"}, {"zaman": "0:10", "bilgi": "iki"}]}
+ai.video("m", "x"); not_ = open(EV + "/Notlar/deneme-video.md").read()
+assert "- [0:00] bilgi" in not_ and "- [0:10] iki" in not_ and "[99" not in not_, not_
 print("ai: tüm denemeler geçti")

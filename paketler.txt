@@ -75,3 +75,13 @@ vulkan-intel
 vulkan-radeon
 ollama
 ollama-vulkan
+# Excel, belge, video notu
+libreoffice-fresh
+libreoffice-fresh-tr
+python-openpyxl
+xfce4-screenshooter
+nm-connection-editor
+yt-dlp
+deno
+ffmpeg
+whisper-cpp

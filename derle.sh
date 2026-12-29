@@ -30,6 +30,7 @@ ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$sys/dbus-org.
 # İnternet yokken açılışı bekletmesin
 rm -f "$sys/sysinit.target.wants/systemd-time-wait-sync.service"
 ln -sf /etc/systemd/system/ollama.service "$sys/multi-user.target.wants/ollama.service"
+ln -sf /etc/systemd/system/wifi-kapat.service "$sys/multi-user.target.wants/wifi-kapat.service"
 ln -sf /usr/share/zoneinfo/Europe/Istanbul "$profil/airootfs/etc/localtime"
 
 # Kalıcı modda çekirdek USB'deki ISO'dan gelir; pacman onu güncellerse sürücüler uyuşmaz
@@ -62,6 +63,8 @@ file_permissions+=(
   ["/etc/sudoers.d"]="0:0:750"
   ["/etc/sudoers.d/kullanici"]="0:0:440"
   ["/usr/local/bin/ai"]="0:0:755"
+  ["/usr/local/bin/kur"]="0:0:755"
+  ["/usr/local/bin/disk-yaz"]="0:0:755"
   ["/usr/local/bin/ilk-sifre"]="0:0:755"
   ["/usr/local/bin/kalici-kur"]="0:0:755"
 )
@@ -106,6 +109,11 @@ ollama list
 kill "$sunucu"; wait "$sunucu" || true
 chmod -R a+rX "$OLLAMA_MODELS"
 du -sh "$OLLAMA_MODELS"
+
+# Video sesini yazıya çeviren model (Whisper small, MIT lisanslı)
+curl -fL --retry 3 -o "$profil/airootfs/usr/share/ai-arch/ses.bin" \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin
+[[ $(stat -c %s "$profil/airootfs/usr/share/ai-arch/ses.bin") -gt 100000000 ]]
 
 mkdir -p "$cikti"
 mkarchiso -v -r -w /tmp/archiso-is -o "$cikti" "$profil"

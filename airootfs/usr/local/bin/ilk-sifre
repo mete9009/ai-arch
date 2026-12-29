@@ -14,9 +14,14 @@ ExecStart=
 ExecStart=-/usr/bin/agetty --noreset --noclear --skip-login --login-options '-p -- $k' - \${TERM}
 G
 gecici="$(mktemp)"
-echo "$k ALL=(ALL:ALL) ALL" > "$gecici"
+echo
+echo "Yapay zeka program kurarken her seferinde bu şifreyi sorsun mu?"
+echo "Hayır dersen yönetici işlerini şifresiz yapar: daha rahat, ama daha az güvenli."
+read -rp "Şifre sorsun mu? [e/h] " sorsun
+yetki="ALL"; [[ "$sorsun" == [hH]* ]] && yetki="NOPASSWD: ALL"
+echo "$k ALL=(ALL:ALL) $yetki" > "$gecici"
 sudo visudo -cqf "$gecici"
 sudo install -m 440 -o root -g root "$gecici" "/etc/sudoers.d/$k"
 rm -f "$gecici"
-echo "Tamam. Bundan sonra açılışta ve yönetici işlemlerinde bu şifre sorulacak."
+echo "Tamam. Bundan sonra açılışta bu şifre sorulacak."
 sleep 2

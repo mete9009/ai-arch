@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       modeller:
-        default: "huihui_ai/qwen3.5-abliterated:2b huihui_ai/qwen3.5-abliterated:4b"
+        default: "huihui_ai/qwen3.5-abliterated:4b"
 permissions:
   contents: read
 jobs:
@@ -17,8 +17,11 @@ jobs:
           MODELLER: ${{ inputs.modeller }}
         run: |
           docker run --rm -e MODELLER -v "$PWD":/repo:ro archlinux:latest bash -c '
-            pacman -Syu --noconfirm python ollama sudo which >/dev/null 2>&1
+            pacman -Syu --noconfirm python ollama sudo which python-openpyxl whisper-cpp ffmpeg yt-dlp deno espeak-ng >/dev/null 2>&1
             export PYTHONDONTWRITEBYTECODE=1 OLLAMA_CONTEXT_LENGTH=8192
+            install -m755 /repo/airootfs/usr/local/bin/kur /usr/local/bin/; mkdir -p /usr/share/ai-arch; cp -r /repo/airootfs/usr/share/ai-arch/skills /usr/share/ai-arch/
+            curl -sfLo /usr/share/ai-arch/ses.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin; ls -l /usr/share/ai-arch
+            espeak-ng -v tr -s 135 -w /tmp/d.wav -f /repo/test/ders.txt; ffmpeg -loglevel error -f lavfi -i color=black:s=320x240 -i /tmp/d.wav -shortest /tmp/ders.mp4
             ollama serve >/tmp/o.log 2>&1 & sleep 5
             for m in $MODELLER; do ollama pull "$m" >/dev/null 2>&1 || echo "INMEDI $m"; done
             ollama list; python /repo/test/yaris.py $MODELLER'

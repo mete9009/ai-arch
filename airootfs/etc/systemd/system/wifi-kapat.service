@@ -1,0 +1,13 @@
+[Unit]
+Description=Kapanirken Realtek wifi surucusunu birak
+Before=NetworkManager.service wpa_supplicant.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=-/bin/sh -c 'for m in $(lsmod | cut -d" " -f1 | grep -E "^rtw88_[0-9]+[a-z]+$"); do modprobe -r "$m"; done'
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
