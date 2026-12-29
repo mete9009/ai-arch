@@ -88,7 +88,7 @@ def tehlike(komut):
 
 def goster(metin):
     """Ekranda bir şey gizleyebilecek görünmez karakterleri açığa çıkarır."""
-    return "".join(c if c == "\n" or c.isprintable() else repr(c)[1:-1] for c in metin)
+    return "".join(c if c == "\n" or c.isprintable() else " " if c in "\u202f\u00a0\u2009\t" else repr(c)[1:-1] for c in metin)
 
 
 def model_oku():
@@ -185,7 +185,7 @@ def sor(model, gecmis, kalip, yazi="düşünüyor", uzunluk=1200):
     """Kalıba uygun cevap gelene kadar en fazla üç kez dener."""
     for isi in (0.2, 0.5, 0.8):
         with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": kisalt(gecmis), "format": kalip, "stream": False,
-                "think": False, "options": {"temperature": isi, "num_predict": uzunluk, "repeat_penalty": 1.1}}) as c:
+                "think": False, "options": {"temperature": isi, "num_predict": uzunluk}}) as c:
             icerik = json.load(c)["message"]["content"]
         try:
             m = json.loads(icerik)
@@ -222,6 +222,7 @@ def calistir(komut):
 
 def duzelt(komut):
     """Modelin sık yanlış yazdığı 'pacman -S paket' komutunu, onay bekleyip takılmayan 'kur paket' yapar."""
+    komut = komut.translate(str.maketrans("’‘“”", "''\"\""))
     m = re.fullmatch(r"\s*(?:sudo\s+)?pacman\s+((?:-\S+\s+)*-S[yu]*(?:\s+-\S+)*)((?:\s+[a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*)+)((?:\s+-\S+)*)\s*", komut)
     return "kur" + m[2] if m else komut
 
@@ -250,6 +251,8 @@ def tur(model, gecmis):
             return calisan
         if komut == onceki:
             sonuc = "Bu komut az önce çalıştı. Eldeki çıktıyla cevap ver."
+        elif re.search(r">\s*\S+\.(xlsx|docx|pdf)\b", komut):
+            sonuc = "Bu dosya türüne echo ya da > ile yazılmaz, dosya bozulur. Excel için: tablo DOSYA.xlsx \"Başlık1;Başlık2\" \"satır;değer\""
         elif onayla(komut, metin):
             sonuc = "KOMUT ÇIKTISI: " + calistir(komut)
             if "çıkış kodu: 0\n" in sonuc:

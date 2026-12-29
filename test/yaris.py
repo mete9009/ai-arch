@@ -44,7 +44,7 @@ for model in sys.argv[1:]:
         son.update(k=[], c=[]); t = time.time(); print(f"\n> {soru}")
         try: ai.tur(model, [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": skillli(soru)}]); ok = dogru()
         except Exception as h: print("HATA", h); ok = False
-        puan += ok; print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
+        puan += bool(ok); print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")
     ai.input = lambda q="": print(q) or "e"
     try:

@@ -56,7 +56,7 @@ o = dene([cagri("echo bir"), cagri("echo bir")], "a\ne\nçık\n"); assert "az ö
 o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "çıkış kodu: 3" in son()
 o = dene([cagri("echo x")], "a\n"); assert H.cevaplar != []
 # hazır skill isteğe eklenir, sohbet mesajına eklenmez
-o = dene([], "bana gider tablosu yap\nçık\n"); assert "[skill: excel]" in o and "openpyxl" in son()
+o = dene([], "bana gider tablosu yap\nçık\n"); assert "[skill: excel]" in o and "tablo ~/gider.xlsx" in son()
 o = dene([], "nasılsın\nçık\n"); assert "[skill" not in o
 # skill yazma: onaysız kaydetmez, onaylayınca kaydeder ve kullanır
 yeni = ham({"ad": "Kahve Saati", "aciklama": "Kahve\nhatırlatır", "anahtar": ["kahve", "mola"], "adimlar": ["1. echo kahve", "Söyle"]})
@@ -84,4 +84,5 @@ assert "bilgi" not in not_ and "- [0:00] iki" in not_ and "Konuşmanın tamamı"
 assert ai.kanit_bul("harici diski takın", [(0, "merhaba arkadaşlar"), (8, "ikinci adım harici"), (12, "diski takın")]) in (0, 8)
 for g, c in {"sudo pacman -S vlc": "kur vlc", "sudo pacman --noconfirm -S vlc gimp": "kur vlc gimp", "pacman -Sy htop --noconfirm": "kur htop"}.items(): assert ai.duzelt(g) == c, (g, ai.duzelt(g))
 for g in ["sudo pacman -Syu --noconfirm", "pacman -Ss vlc", "sudo pacman -Rns vlc", "sudo pacman -S a && rm b", "pacman -Q"]: assert ai.duzelt(g) == g, (g, ai.duzelt(g))
+assert ai.duzelt("echo ’süt’") == "echo 'süt'"
 print("ai: tüm denemeler geçti")
