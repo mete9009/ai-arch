@@ -35,3 +35,17 @@ Actions > ISO derle > Run workflow.
 ## Lisans
 Bu depodaki dosyalar MIT lisanslıdır. ISO'daki paketler ve indirilen modeller kendi lisanslarına tabidir.
 Bu proje Arch Linux ekibiyle bağlantılı değildir ve onlar tarafından desteklenmez.
+
+## Güncelleme
+
+USB'yi yeniden yazmak gerekmez. `ai` içinde `güncelle` ya da terminalde `guncelle` yaz. Bu komut yoksa (ilk sürümler):
+
+    curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
+
+`kararli` dalı denemelerden geçen sürümdür. Kendi skill'lerin (`~/skills`) ve dosyaların silinmez; kalıcı modda güncelleme kalır.
+
+## Kod, site ve VPN
+
+- `python ile sayı tahmin oyunu yaz`: yazar, dener, hatasını düzeltir. Projeler `~/projeler` içinde.
+- `berber için web sitesi yap, telefon ...`: dört sayfalık PHP sitesi yapıp tarayıcıda açar.
+- `vpn kur`: Debian/Ubuntu sunucuna WireGuard kurar, telefon için QR verir. Kaldırmak: `vpn-kur --kaldir root@SUNUCU`

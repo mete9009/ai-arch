@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Eski ai-arch'a güncelleme komutunu getirir:
+#   curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
+{
+  set -e
+  t="$(mktemp)"
+  curl -fsSL https://github.com/mete9009/ai-arch/raw/kararli/airootfs/usr/local/bin/guncelle -o "$t"
+  bash "$t" </dev/null
+  rm -f "$t"
+  exit
+}
