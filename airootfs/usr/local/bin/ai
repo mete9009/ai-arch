@@ -361,7 +361,7 @@ def excel(model, gecmis, soru):
         'Örnek cevap: {"dosya": "gider", "basliklar": ["Kalem", "Tutar"], "satirlar": [["Kira", "100"], ["Market", "50"]]}'}]
         + gecmis[1:][-4:] + [{"role": "user", "content": soru}],
         nesne(dosya=YAZI, basliklar=liste, satirlar={"type": "array", "items": liste}), "tabloyu hazırlıyor", 2500)
-    hucre = lambda h: re.sub(r"[;\n\r]+", " ", str(h)).strip()
+    hucre = lambda h: re.sub(r"[;\s]+", " ", str(h)).strip()
     satir = [[hucre(h) for h in s] for s in (m or {"satirlar": []})["satirlar"] if any(hucre(h) for h in s)]
     if not satir or not m["basliklar"]:
         print(f"\n{Y}Yaparım. Tabloda hangi sütunlar ve satırlar olsun?{N}")

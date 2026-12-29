@@ -1,12 +1,17 @@
 # ai-arch
 
 USB'den açılan, içinde gömülü, sansürsüz ve internetsiz çalışan bir yapay zeka asistanı olan Arch Linux tabanlı sistem.
-Asistanla Türkçe konuşursun, o komutu önerir, sen onaylarsan çalışır.
+Asistanla Türkçe konuşursun; program kurar, Excel hazırlar, ayar yapar, videodan not çıkarır, yeni işleri öğrenir.
 
 > **Deneme sürümü.** Henüz gerçek donanımda denenmedi. Model sansürsüzdür: zararlı isteği reddetmeyebilir, uyarmadan yanlış komut önerebilir. Çalıştırdığın her komutun sorumluluğu sende: okumadan onaylama ve önemli dosyalarının yedeğini al.
 
 ## Komutlar
-- `ai`: yapay zekayla konuş. Her komuttan önce sorar, tehlikeli gördüklerinde EVET yazmanı ister. Bu denetim her tehlikeli komutu yakalayamaz.
+- `ai`: yapay zekayla konuş. Tehlikeli gördüklerinde EVET yazmanı ister. Bu denetim her tehlikeli komutu yakalayamaz.
+- İlk açılışta "sormadan yapayım mı?" der. Evet dersen normal işleri kendi yapar; silme, disk ve kapatmada yine sorar. Değiştirmek için `ai` içinde `izin` yaz.
+- Excel: "gider için excel yap: kira 15000, market 6000"
+- Video notu: linki ya da dosyayı ver, "izle, not al" de. Görüntüyü değil konuşmayı işler; notlar `~/Notlar` içine, konuşmanın tamamıyla birlikte kaydedilir.
+- Skill: "bunu skill yap" ya da "skill yap: ...". Dosyalar `~/skills` içindedir, elle de ekleyebilirsin. `skiller` yazınca listeler.
+- `sudo disk-yaz ac`: bilgisayarın iç diski (Windows) korunmak için salt okunur başlar, bu komut yazmayı açar.
 - `sudo kalici-kur`: USB'nin boş kısmında kalıcı alan açar (bir kere yapılır).
 - Modeli değiştirmek için `/etc/ai/ayar.conf` içindeki `MODEL=` satırını düzenle.
 
@@ -21,6 +26,8 @@ Canlı modda kullanıcı `kullanici`, şifresi yoktur. USB şifreli değildir: e
 
 ## Model
 [Qwen3.5 4B abliterated](https://huggingface.co/huihui-ai/Huihui-Qwen3.5-4B-abliterated) (huihui-ai), Alibaba'nın Qwen3.5 modelinden türetildi.
+
+Ses tanıma: [Whisper small](https://huggingface.co/ggerganov/whisper.cpp) (OpenAI, MIT).
 
 ## Derleme
 Actions > ISO derle > Run workflow.
