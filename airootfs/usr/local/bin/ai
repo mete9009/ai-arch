@@ -616,8 +616,12 @@ def soruyu_cevapla(model, gecmis, soru):
     belli = bool(konu(k)) or not genel
     m = sor(model, gecmis + [{"role": "user", "content": soru + "\n(Sadece soruyor, şimdi iş yapma. Yapıp yapamayacağını evet ya da hayır diye başlayan TEK kısa cümleyle söyle. Soru sorma.)"}],
             nesne(metin={"type": "string", "maxLength": 220}), uzunluk=120)
-    metin = re.sub(r"[^.!?]*\?\s*$", "", str(m["metin"]).strip()).strip() if m else "Evet, yaparım."
+    # İlk cümle yeter: küçük model uzattıkça saçmalıyor
+    cumle = [c.strip() for c in re.findall(r"[^.!?]+[.!]", str(m["metin"]) if m else "")]
+    metin = cumle[0] if cumle and len(cumle[0]) > 8 else " ".join(cumle[:2])
     hayir = re.match(r"\W*(hayır|yapamam|maalesef)", kucuk(metin))
+    if hayir and len(cumle) > 1:
+        metin = " ".join(cumle[:2])
     metin = metin or "Evet, yaparım."
     if not hayir:
         metin += " Yapayım mı?" if belli else " Ne yapmamı istersin, konusu ne olsun?"
