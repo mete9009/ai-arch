@@ -126,7 +126,8 @@ def kod_modeli(model):
         with open(os.path.dirname(KAYIT) + "/kod-modeli", encoding="utf-8") as f:
             return f.read().strip() or model
     except OSError:
-        return model
+        # Kodu USB ile gelen küçük model daha hızlı yazıyor, denemelerde de daha az yanıldı
+        return "huihui_ai/qwen3.5-abliterated:4b" if model == IYI_MODEL else model
 
 
 def kod_modeli_indir():

@@ -29,7 +29,7 @@ def dene(cevaplar, girdi, izin="sor"):
     if izin:
         os.makedirs(os.path.dirname(ayar), exist_ok=True); json.dump({"izin": izin}, open(ayar, "w"))
     elif os.path.exists(ayar): os.remove(ayar)
-    H.cevaplar = cevaplar + [cevap("cevap", "bitti")]; gelen.clear()
+    H.cevaplar = cevaplar + [cevap("cevap", "bitti")] * 4; gelen.clear()
     p = subprocess.run([sys.executable, AI], input=girdi, text=True, capture_output=True, timeout=60,
                        env={**os.environ, "AI_ADRES": f"http://127.0.0.1:{s.server_port}"})
     assert p.returncode == 0 and "Traceback" not in p.stderr, p.stderr
@@ -53,7 +53,7 @@ bozuk = {"role": "assistant", "content": '{"eylem": "ko'}
 o = dene([bozuk, bozuk], "a\nçık\n"); assert "bitti" in o and len(gelen) == 3
 o = dene([bozuk, bozuk, bozuk], "a\nçık\n"); assert "toparlayamadım" in o
 o = dene([cagri("echo bir"), cagri("echo bir")], "a\ne\nçık\n"); assert "az önce" in son()
-o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "çıkış kodu: 3" in son()
+o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "çıkış kodu: 3" in gelen[1]["messages"][-1]["content"] and "HATA verdi" in son()
 o = dene([cagri("echo x")], "a\n"); assert H.cevaplar != []
 # hazır skill isteğe eklenir, sohbet mesajına eklenmez
 o = dene([], "excelle aran nasıl\nçık\n"); assert "[skill: excel]" in o and "tablo ~/gider.xlsx" in son()
@@ -82,7 +82,7 @@ o = dene([cevap("cevap", "htop programını kuruyorum."), cagri("echo tamam")], 
 o = dene([cagri("wpctlyok 50"), cevap("cevap", "Sesi yüzde 50'ye getirdim."), cevap("cevap", "Olmadı, ses aracı kurulu değil.")], "ses 50 olsun\nçık\n", "otomatik"); assert "getirdim" not in o and "Olmadı" in o
 o = dene([cevap("cevap", "Birkaç öneri:"), cevap("cevap", "Yürü biraz.")], "canım sıkkın\nçık\n"); assert "Yürü" in o and "öneri:" not in o
 os.makedirs(EV + "/Belgem", exist_ok=True); open(EV + "/Belgem/liste.txt", "w").close()
-o = dene([cagri("cat liste.txt")], "liste.txt oku\nçık\n", "otomatik"); assert "/Belgem/liste.txt" in son(), son()
+o = dene([cagri("cat liste.txt")], "liste.txt oku\nçık\n", "otomatik"); assert "/Belgem/liste.txt" in gelen[1]["messages"][-1]["content"]
 o = dene([cagri("grep yokboyle /etc/hosts")], "ara\nçık\n", "otomatik"); assert "sonuç yok" in son() and "Dikkat" not in o
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()

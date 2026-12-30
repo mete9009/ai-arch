@@ -49,3 +49,9 @@ USB'yi yeniden yazmak gerekmez. `ai` içinde `güncelle` ya da terminalde `gunce
 - `python ile sayı tahmin oyunu yaz`: yazar, dener, hatasını düzeltir. Projeler `~/projeler` içinde.
 - `berber için web sitesi yap, telefon ...`: dört sayfalık PHP sitesi yapıp tarayıcıda açar.
 - `vpn kur`: Debian/Ubuntu sunucuna WireGuard kurar, telefon için QR verir. Kaldırmak: `vpn-kur --kaldir root@SUNUCU`
+
+## Görünüm ve ekranlar
+
+- Açılışta şövalye animasyonu, ardından grafik giriş ekranı gelir (kalıcı modda, şifre belirlendikten sonra).
+- Masaüstündeki **AI** simgesi yardımcıyı, **İkinci Ekran** simgesi bağlı monitörü açar. Terminalde: `ekran uzat`, `ekran ayna`, `ekran rapor`.
+- `ai` içinde `türkçe model` yazınca Türkçesi daha iyi olan Gemma 4 (sansürsüz, 9,6 GB) iner ve varsayılan olur.
