@@ -576,13 +576,13 @@ def excel(model, gecmis, soru):
 son_proje = None      # (klasör, tür): "şunu değiştir" denince üzerinde çalışılan proje
 
 
-GENEL = set("python php kod kodu kodla script betik program programı programını uygulama uygulaması uygulamayı oyun oyunu oyununu bot proje projeyi web site sitesi siteyi sayfa sayfası dosya dosyası "
+GENEL = set("ne ya la ha he hi python php kod kodu kodla script betik program programı programını uygulama uygulaması uygulamayı oyun oyunu oyununu bot proje projeyi web site sitesi siteyi sayfa sayfası dosya dosyası "
             "excel tablo tablosu bana bir biraz şu bu o onu bunu şunu ile için da de ta te mi ki ve hadi tamam tmm olur zmn zaman şimdi artık bi sen ben biz e lütfen bakalım güzel basit selam merhaba soru sadece yeter pythonda pythondan pythonla bir şey şeyler tane mısın misin".split())
 
 
 def konu(k):
     """Cümlede 'python, program, bana, yap' gibi genel sözler dışında kalan kelimeler: işin ne olduğu."""
-    return [x for x in re.findall(r"\w+", k) if len(x) > 2 and x not in GENEL
+    return [x for x in re.findall(r"\w+", k) if len(x) > 1 and x not in GENEL
             and not re.match(r"(p[yi]t[oh]|yap|yaz|oluştur|hazırla|geliştir|kodla|tasarla|çalıştır|başlat|oyna|bilir|misin|mısın|musun|müsün|abilir|ebilir)", x)]
 
 
@@ -951,6 +951,42 @@ def kod_sor(model, mesaj, yazi):
     return None
 
 
+KUTU_TARIFI = '''
+TKINTER BİLGİSİ: messagebox düğmelerinin yazısı değiştirilemez. Kendi düğme adlarıyla kutu gerekiyorsa şu fonksiyonu koda aynen ekle ve kullan:
+def soru_kutusu(ana, baslik, mesaj, dugmeler):
+    """Basılan düğmenin yazısını döndürür."""
+    kutu = tk.Toplevel(ana); kutu.title(baslik); kutu.transient(ana)
+    secim = tk.StringVar(value=dugmeler[0])
+    tk.Label(kutu, text=mesaj, padx=30, pady=20).pack()
+    satir = tk.Frame(kutu); satir.pack(pady=(0, 15))
+    for d in dugmeler:
+        tk.Button(satir, text=d, width=10, command=lambda d=d: (secim.set(d), kutu.destroy())).pack(side="left", padx=5)
+    kutu.grab_set(); ana.wait_window(kutu)
+    return secim.get()
+Örnek: if soru_kutusu(pencere, "Bitti", "Mesaj", ["Kapat", "Devam"]) == "Devam": ...
+Değişen değer (hak, hedef) fonksiyon içinde güncelleniyorsa global yaz. Yeni tur için değerleri sıfırlayan ayrı bir fonksiyon yaz.'''
+
+
+def maddele(model, soru):
+    """Uzun, karışık isteği yapılacaklar listesine çevirir."""
+    m = sor(model, [{"role": "system", "content":
+        "Kullanıcının bir program için isteğini kısa, net, birbirinden ayrı yapılacaklara böl. Övgü ve sohbet kısmını atla. Hiçbir isteği atlama, yeni istek ekleme, anlamını değiştirme. "
+        "Olumsuzları da yaz (şu gösterilmesin gibi). Koşulları açık yaz (ne zaman ne olacak). Her madde tek cümle."},
+        {"role": "user", "content": soru}], nesne(maddeler={"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 200}}), "isteğini okuyor", 600)
+    return [str(x).strip() for x in m["maddeler"] if str(x).strip()] if m else []
+
+
+def eksik_maddeler(model, maddeler, kaynak):
+    """Yazılan kodda karşılanmayan maddeleri ve sebebini döndürür."""
+    m = sor(model, [{"role": "system", "content":
+        "Titiz bir kod denetçisisin. Her madde için koddaki ilgili satırları izle ve maddenin GERÇEKTEN çalışıp çalışmadığına karar ver. Değişken hiç azaltılmıyorsa, fonksiyon hiç "
+        "çağrılmıyorsa ya da eski davranış duruyorsa madde yapılmamıştır. neden: kısa kanıt."},
+        {"role": "user", "content": f"KOD:\n{kaynak[:12000]}\n\nMADDELER:\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(maddeler, 1))}],
+        nesne(sonuc={"type": "array", "minItems": len(maddeler), "maxItems": len(maddeler), "items": nesne(no={"type": "integer"}, neden={"type": "string", "maxLength": 200}, yapildi={"type": "boolean"})}),
+        "yaptığını kontrol ediyor", 1200, 16384)
+    return [f"{maddeler[x['no'] - 1]} (sorun: {x['neden']})" for x in (m or {}).get("sonuc", []) if x["yapildi"] is False and 0 < x["no"] <= len(maddeler)]
+
+
 def kod(model, gecmis, soru, klasor=None):
     """Projeyi yazar, dener, hata çıkarsa hatayı modele gösterip en fazla üç kez düzelttirir."""
     global son_proje, hemen_ac
@@ -971,6 +1007,14 @@ def kod(model, gecmis, soru, klasor=None):
         "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: main.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
         "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
+    maddeler, denetlendi = [], False
+    if len(soru) > 90 and "şu hatayı verdi" not in soru:
+        maddeler = maddele(model, soru)
+        if len(maddeler) > 1:
+            print(f"{G}Anladığım:\n" + "\n".join(f"  {i}. {goster(x)}" for i, x in enumerate(maddeler, 1)) + N)
+            mesaj[1]["content"] += "\n\nYAPILACAKLAR (hepsi çalışmalı):\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(maddeler, 1))
+    if re.search(r"kutu|message ?box|mesaj|uyarı|buton|düğme|seçenek", kucuk(soru)) and ("tkinter" in eski or not klasor):
+        mesaj[0]["content"] += KUTU_TARIFI
     for deneme in range(4):
         m = kod_sor(model, mesaj, "kod yazıyor" if not deneme else "hatayı düzeltiyor")
         if not m:
@@ -1004,6 +1048,14 @@ def kod(model, gecmis, soru, klasor=None):
             kalan = kutuphane_kur(klasor)
             if kalan:
                 hata = f"{', '.join(kalan)} bu bilgisayarda yok ve kurulamadı. Onları kullanmadan, standart kütüphaneyle yaz" + ("; pencere yerine terminalde çalışsın." if "tkinter" in kalan else ".")
+        if not hata and len(maddeler) > 1 and not denetlendi:
+            denetlendi = True
+            eksik = eksik_maddeler(model, maddeler, "\n".join(str(d["icerik"]) for d in m["dosyalar"]))
+            if eksik:
+                print(f"{S}Eksik kalmış, tamamlıyorum:{N} {goster(eksik[0])[:160]}")
+                mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
+                                     {"role": "user", "content": "Kodda şu istekler yapılmamış ya da çalışmıyor:\n- " + "\n- ".join(eksik) + "\n\nBunları düzelt, çalışan kısımları koru, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
+                continue
         if not hata and baslat.endswith(".py") and elle:
             if not tanitildi:
                 print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}\nSonra açmak için bana 'çalıştır' yazman yeter.")

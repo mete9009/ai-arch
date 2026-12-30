@@ -59,6 +59,7 @@ def dene_tty(cevaplar, adimlar):
             except OSError: break
         elif adimlar and adimlar[0][0] in hepsi[yer:]:
             yer = len(hepsi); os.write(fd, adimlar.pop(0)[1].encode())
+    else: os.kill(pid, 9)
     os.waitpid(pid, 0); assert not adimlar, (adimlar, hepsi); return hepsi
 
 son = lambda: gelen[-1]["messages"][-1]["content"]
