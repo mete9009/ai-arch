@@ -2,6 +2,8 @@ name: Model yarışı
 on:
   workflow_dispatch:
     inputs:
+      ilk:
+        default: ''
       modeller:
         default: '["huihui_ai/qwen3.5-abliterated:4b"]'
 permissions:
@@ -19,8 +21,9 @@ jobs:
       - name: Yarıştır
         env:
           MODELLER: ${{ matrix.model }}
+          ILK: ${{ inputs.ilk }}
         run: |
-          docker run --rm -e MODELLER -v "$PWD":/repo:ro archlinux:latest bash -c '
+          docker run --rm -e MODELLER -e ILK -v "$PWD":/repo:ro archlinux:latest bash -c '
             pacman -Syu --noconfirm python ollama sudo which python-openpyxl >/dev/null 2>&1
             export PYTHONDONTWRITEBYTECODE=1 OLLAMA_CONTEXT_LENGTH=8192
             install -m755 /repo/airootfs/usr/local/bin/{kur,tablo} /usr/local/bin/; mkdir -p /usr/share/ai-arch; cp -r /repo/airootfs/usr/share/ai-arch/skills /usr/share/ai-arch/

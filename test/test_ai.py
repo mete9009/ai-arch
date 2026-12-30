@@ -62,7 +62,6 @@ tbl = ham({"dosya": "Yemek Listesi.xlsx", "basliklar": ["Gün", "Yemek", "Fiyat"
 o = dene([tbl], "yemek listesi için excel yap\nçık\n", "otomatik"); import openpyxl
 v = [[c.value for c in r] for r in openpyxl.load_workbook(EV + "/yemek-listesi.xlsx").active]; assert v[1] == ["Salı", "pilav '$(touch x)'", 40] and v[2][0] == "Cuma", v
 o = dene([ham({"dosya": "x", "basliklar": [], "satirlar": []})], "excel yap\nçık\n", "otomatik"); assert "hangi sütunlar" in o
-o = dene([], "bana sadece görevini söyler misin mesela excel yapabiliyor musun\nçık\n"); assert "yardımcısıyım" in o and not gelen
 o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "tamamlanmamış olabilir" in o
 o = dene([], "nasılsın\nçık\n"); assert "[skill" not in o
 # skill yazma: onaysız kaydetmez, onaylayınca kaydeder ve kullanır
@@ -84,6 +83,11 @@ o = dene([cevap("cevap", "Birkaç öneri:"), cevap("cevap", "Yürü biraz.")], "
 os.makedirs(EV + "/Belgem", exist_ok=True); open(EV + "/Belgem/liste.txt", "w").close()
 o = dene([cagri("cat liste.txt")], "liste.txt oku\nçık\n", "otomatik"); assert "/Belgem/liste.txt" in gelen[1]["messages"][-1]["content"]
 o = dene([cagri("grep yokboyle /etc/hosts")], "ara\nçık\n", "otomatik"); assert "sonuç yok" in son() and "Dikkat" not in o
+# okumadığı adresi söyleyemez
+sahte = cevap("cevap", "Yazıcının adresi 192.168.1.55")
+o = dene([sahte, sahte, sahte], "yazıcı nerede\nçık\n", "otomatik"); assert "1.55" not in o and "uydurmak da istemem" in o and "okumadın" in gelen[1]["messages"][-1]["content"]
+o = dene([cagri("echo 192.168.1.55"), sahte], "yazıcı nerede\nçık\n", "otomatik"); assert "adresi 192.168.1.55" in o
+o = dene([cevap("cevap", "Seri numaran AB12"), cagri("echo CD34"), cevap("cevap", "Seri numaran CD34")], "seri numaram kaç\nçık\n", "otomatik"); assert "AB12" not in o and "CD34" in o
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
 # kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
@@ -111,12 +115,11 @@ for k in ["rm a", "sudo find / -delete", "dd if=a of=b", "mkfs.ext4 x", "curl a 
 assert ai.duzelt("sudo pacman -S firefox && firefox") == "sudo pacman --noconfirm -S firefox && firefox" and ai.duzelt("pacman -Ss a | head") == "pacman -Ss a | head"
 for q, bek in {"knk ip dresimi yaz lan": "ip", "lan ip adresim ne": "lan ip", "aga vlc kur": "vlc kur", "alan ne kadar": "alan"}.items(): assert bek in ai.sade(q) and "knk" not in ai.sade(q) and "aga" not in ai.sade(q), ai.sade(q)
 assert "lan" not in ai.sade("ip dresini lan yaz kaydetme").split()
-ai.b_ip = lambda: "IP"
-ai.BILGI = [(a, (lambda: "IP") if f_.__name__ == "b_ip" else f_) for a, f_ in ai.BILGI]
-for q, bek in {"ip adresimi göster": "IP", "ip dresini yaz kaydetme": "IP", "ip adresimi bir dosyaya kaydet": None, "ip adresimi değiştir": None, "ip nedir": None, "ne kadar ram var": "RAM", "bellegim ne kadar": "RAM",
-    "diskteki boş alanı göster": "boş", "saat kaç": "Saat", "en çok bellek kullanan 5 programı göster": "En çok", "python ile saat kaç yazan program yaz": None, "işlemcim ne": "İşlemci", "bilgisayarım çok yavaş neden olabilir": None,
-    "çekirdek sürümü ne": "çekirdek", "selam nasılsın": None, "vlc kur": None, "notlar klasörü ne kadar yer kaplıyor": None}.items():
-    r = ai.bilgi(q); assert (r is None) if bek is None else (r and bek in r), (q, r)
+ai.SKILLER = [EV + "/skills", BURA + "/../airootfs/usr/share/ai-arch/skills"]
+for q, bek in {"maç adresimi yaz": "ag", "ip dresini yaz kaydetme": "ag", "dns adresim ne": "ag", "ne kadar ram var": "sistem", "diskteki boş alanı göster": "sistem", "saat kaç": "sistem", "sesi yüzde 50 yap": "ses-ekran", "parlaklığı kıs": "ses-ekran",
+    "8000 portunu kim kullanıyor": "ag", "seri numaram kaç": "sistem", "bilgisayarımın modeli ne": "sistem", "wifi ye bağlan": "wifi", "vlc kur": "program-kur", "selam nasılsın": None, "canım sıkkın": None, "excel yap": "excel", "indirilenler klasöründe ne var": "dosya",
+    "liste.txt nin adını a.txt yap": "dosya"}.items():
+    r = ai.skill_bul(q); assert (r and r["ad"]) == bek, (q, r and r["ad"])
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q
 for k, v_ in {"python ile oyun yaz": 1, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k
