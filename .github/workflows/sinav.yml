@@ -1,0 +1,25 @@
+name: Python sınavı
+on:
+  workflow_dispatch:
+    inputs:
+      modeller:
+        default: '["huihui_ai/qwen3.5-abliterated:4b"]'
+permissions:
+  contents: read
+jobs:
+  sinav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.modeller) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm -e MODEL="${{ matrix.model }}" -v "$PWD":/repo:ro archlinux:latest bash -c '
+            pacman -Syu --noconfirm python ollama sudo >/dev/null 2>&1
+            export PYTHONDONTWRITEBYTECODE=1
+            ollama serve >/tmp/o.log 2>&1 & sleep 5
+            ollama pull "$MODEL" >/dev/null 2>&1 || echo INMEDI
+            python /repo/test/python_sinavi.py "$MODEL"; free -h | head -2'

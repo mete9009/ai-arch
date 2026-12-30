@@ -66,7 +66,125 @@ def sistem():
     except (OSError, subprocess.SubprocessError):
         masa = ""
     return SISTEM + (f"\n\nBu bilgisayar: ev klasörü {EV} (komutlar burada çalışır), masaüstü {masa or EV + '/Desktop'}. "
-                     "Kullanıcının dosyaları ev klasöründedir, orada sudo gerekmez. Masaüstü XFCE, ağ nmcli.")
+                     "Kullanıcının dosyaları ev klasöründedir, orada sudo gerekmez. Masaüstü XFCE, ağ nmcli.") + ders_yazisi(False)
+
+
+# ---------------------------------------------------------------- öğrenme: kullanıcının öğrettikleri düz dosyada durur, her seferinde modele okutulur
+
+DERSLER = EV + "/ogrendiklerim"
+KOD_SOZU = r"python|php|\bkod|program|fonksiyon|değişken|döngü|tkinter|pencere|import|kütüphane|sınıf|class|\bdef\b|try|düğme|buton|oyun"
+
+
+def dersleri_oku(ad="dersler"):
+    try:
+        with open(f"{DERSLER}/{ad}.md", encoding="utf-8") as f:
+            return [x[2:].strip() for x in f if x.startswith("- ")]
+    except (OSError, UnicodeDecodeError):
+        return []
+
+
+def dersleri_yaz(dersler, ad="dersler"):
+    os.makedirs(DERSLER + "/ornekler", exist_ok=True)
+    with open(f"{DERSLER}/{ad}.md", "w", encoding="utf-8") as f:
+        f.write("".join(f"- {x}\n" for x in dersler))
+
+
+def ders_yazisi(kod_icin):
+    """Modele eklenecek dersler. Kullanıcınınkiler önce gelir; yer dolarsa yenileri tutulur."""
+    benim = [x for x in dersleri_oku() if kod_icin or not re.search(KOD_SOZU, kucuk(x))]
+    secilen, boy = [], 0
+    for x in reversed(benim):
+        boy += len(x)
+        if boy > (3000 if kod_icin else 900):
+            break
+        secilen.insert(0, x)
+    yazi = "\n\nKULLANICININ ÖĞRETTİKLERİ (bunlara mutlaka uy):\n- " + "\n- ".join(secilen) if secilen else ""
+    kendi = dersleri_oku("hatalarimdan")[-8:] if kod_icin else []
+    return yazi + ("\n\nÖNCEKİ HATALARINDAN ÇIKARDIĞIN DERSLER:\n- " + "\n- ".join(kendi) if kendi else "")
+
+
+def ornek_bul(soru):
+    """Kullanıcının beğendiği ya da öğrettiği örnek kodlardan konuya en yakın olanı."""
+    kel = {x[:5] for x in konu(kucuk(soru))}
+    en, en_puan = "", 0
+    for yol in glob.glob(DERSLER + "/ornekler/*.py"):
+        ad = os.path.basename(yol)[:-3].split("-")
+        puan = sum(any(dosya_adi(k) == a[:5] for a in ad) for k in kel)
+        if puan > en_puan:
+            with open(yol, encoding="utf-8", errors="replace") as f:
+                en, en_puan = f.read()[:4000], puan
+    return f"\n\nKULLANICININ BEĞENDİĞİ BENZER BİR ÖRNEK (tarzını ve yöntemini kullan, körü körüne kopyalama):\n```python\n{en}\n```" if en else ""
+
+
+def ogren(soru):
+    """'öğren: ...', 'bundan sonra ...', 'öğren dosya.py', 'ne öğrendin', 'unut 2'. İşlediyse cevap yazısını döndürür."""
+    k = kucuk(soru).strip()
+    if re.fullmatch(r"(ne|neler|neleri) öğren(din|diniz)\??|öğrendiklerin(i göster)?|dersler(i göster)?", k):
+        benim, kendi = dersleri_oku(), dersleri_oku("hatalarimdan")
+        ornek = sorted(os.path.basename(y) for y in glob.glob(DERSLER + "/ornekler/*.py"))
+        if not (benim or kendi or ornek):
+            return "Daha bir şey öğretmedin. Örnek: öğren: pencerelerde yazılar büyük olsun"
+        return ("\n".join(["Bana öğrettiklerin:"] + [f"  {i}. {x}" for i, x in enumerate(benim, 1)]) if benim else "Sen daha ders vermedin.") \
+            + ("\n\nKendi hatalarımdan çıkardıklarım:\n" + "\n".join("  - " + x for x in kendi) if kendi else "") \
+            + ("\n\nÖrnek kodlar: " + ", ".join(ornek) if ornek else "") + f"\n\nHepsi {DERSLER} içinde, elle de düzeltebilirsin. Silmek için: unut 1"
+    m = re.fullmatch(r"unut\s*:?\s*(\d+)", k)
+    if m:
+        benim = dersleri_oku()
+        if not 0 < int(m[1]) <= len(benim):
+            return "O numarada ders yok. 'ne öğrendin' yazınca listeyi görürsün."
+        gitti = benim.pop(int(m[1]) - 1)
+        dersleri_yaz(benim)
+        return f"Unuttum: {gitti}"
+    m = re.fullmatch(r"(?:bunu |şunu )?öğren\s*:?\s+(\S+\.(?:py|php))", soru.strip(), re.I)
+    if m:
+        yol = os.path.expanduser(m[1])
+        yol = yol if os.path.isabs(yol) else os.path.join(EV, yol)
+        try:
+            with open(yol, encoding="utf-8") as f:
+                metin = f.read()
+        except (OSError, UnicodeDecodeError):
+            return f"{yol} dosyasını okuyamadım."
+        os.makedirs(DERSLER + "/ornekler", exist_ok=True)
+        ad = dosya_adi(os.path.splitext(os.path.basename(yol))[0]) + ".py"
+        with open(f"{DERSLER}/ornekler/{ad}", "w", encoding="utf-8") as f:
+            f.write(metin)
+        return f"Örnek olarak aldım: {ad}. Adına benzeyen bir şey istediğinde buna bakarak yazacağım."
+    m = re.match(r"(?:(?:bunu |şunu )?öğren|ders|aklında tut|aklında olsun|unutma)\s*[:,]\s*(.{4,})|(?:aklında tut|unutma)\s+(.{4,})|((?:bundan sonra|bundan böyle|her zaman|bir daha)\s+.{4,})", soru.strip(), re.I | re.S)
+    if not m or yetenek_sorusu(soru):
+        return None
+    ders = re.sub(r"\s+", " ", next(x for x in m.groups() if x)).strip()[:400]
+    benim = dersleri_oku()
+    if kucuk(ders) in [kucuk(x) for x in benim]:
+        return "Bunu zaten biliyorum."
+    dersleri_yaz(benim + [ders])
+    return f"Öğrendim: {ders}\nBundan sonra buna uyacağım. Listesi: ne öğrendin"
+
+
+def begendi(soru):
+    """Kullanıcı son programı beğendiyse kodu örnek olarak saklar."""
+    k = kucuk(soru)
+    if not son_proje or son_proje[1] != "kod" or len(k.split()) > 7 or re.search(r"\bama\b|değil|olmadı|yanlış|\?", k) \
+            or not re.search(r"ellerine sağlık|eline sağlık|güzel ol|süper|harika|mükemmel|aferin|tam istediğim|çok iyi|bayıldım|işte bu", k):
+        return None
+    ad, metin = baslat_bul(son_proje[0])
+    if not ad.endswith(".py"):
+        return None
+    os.makedirs(DERSLER + "/ornekler", exist_ok=True)
+    with open(f"{DERSLER}/ornekler/{os.path.basename(son_proje[0])}.py", "w", encoding="utf-8") as f:
+        f.write(metin)
+    return "Sevindim. Bu kodu örnek olarak sakladım, benzerini isteyince buna bakarak yazacağım."
+
+
+def hatadan_ders(model, hata, kaynak):
+    """Düzelttiği hatadan kısa bir ders çıkarıp saklar."""
+    m = sor(model, [{"role": "system", "content": "Yazdığın bir programda hata çıktı ve düzelttin. Aynı hatayı başka programlarda da yapmamak için TEK cümlelik, genel ve somut bir Python/PHP kuralı yaz. "
+                     "Programın adını anma. Örnek: Düğmenin command'ına verilen fonksiyonu düğmeden önce tanımla."},
+                    {"role": "user", "content": f"HATA:\n{hata[-900:]}\n\nDÜZELMİŞ KOD:\n{kaynak[:5000]}"}], nesne(ders={"type": "string", "maxLength": 180}), "ders çıkarıyor", 150)
+    ders = re.sub(r"\s+", " ", str(m["ders"])).strip() if m else ""
+    kendi = dersleri_oku("hatalarimdan")
+    if len(ders) > 15 and kucuk(ders) not in [kucuk(x) for x in kendi]:
+        dersleri_yaz((kendi + [ders])[-30:], "hatalarimdan")
+        print(f"{G}Bu hatadan ders çıkardım: {goster(ders)}{N}")
 
 
 def nesne(**alanlar):
@@ -1015,7 +1133,8 @@ def kod(model, gecmis, soru, klasor=None):
         "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: main.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
         "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
-    hatirlatildi = False
+    mesaj[0]["content"] += ders_yazisi(True) + (ornek_bul(soru) if not klasor else "")
+    hatirlatildi, ilk_hata = False, ""
     if re.search(r"kutu|message ?box|mesaj|uyarı|buton|düğme|seçenek", kucuk(soru)) and ("tkinter" in eski or not klasor):
         mesaj[0]["content"] += KUTU_TARIFI
     for deneme in range(4):
@@ -1082,6 +1201,7 @@ def kod(model, gecmis, soru, klasor=None):
             hata = (p.stdout + p.stderr).strip()[-1500:] if p.returncode == 255 else ""
         if not hata:
             break
+        ilk_hata = ilk_hata or hata
         print(f"{S}Hata çıktı{', düzeltiyorum' if deneme < 3 else ''}:{N} {goster(next((x for x in hata.splitlines() if "Uncaught" in x or "Parse error" in x), hata.strip().splitlines()[-1]))[:200]}")
         mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
                              {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
@@ -1095,6 +1215,8 @@ def kod(model, gecmis, soru, klasor=None):
     if hata:
         print(f"{S}Çalışır hale getiremedim. Dosyalar {klasor} içinde; hatayı bana 'şu hatayı düzelt: ...' diye yazabilirsin.{N}")
         return f"Proje {klasor} yazıldı ama hata veriyor: {hata[-300:]}"
+    if ilk_hata:
+        hatadan_ders(model, ilk_hata, metin)
     if not tanitildi:
         print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}")
     if baslat and not baslat.endswith(".py"):
@@ -1368,6 +1490,8 @@ def yardim():
   berber için web sitesi yap      (sonra: sitede rengi mor olsun)
   vpn kur
   https://youtu.be/... izle, önemli yerleri not al
+  öğren: ...              (öğrettiğini aklında tutar, her kod yazışında uyar)
+  öğren dosya.py          (kodunu örnek alır)     ne öğrendin     unut 1
   bunu skill yap          (az önce yaptığımızı öğrenir)
   skill yap: ...          (tarif ettiğin işi öğrenir)
 Kısa komutlar: güncelle, türkçe model (Türkçesi daha iyi model indirir), kod modeli (daha iyi kod yazan model indirir), skiller, izin, yeni, yardım, çık""")
@@ -1434,6 +1558,7 @@ def isle(model, gecmis, soru):
         elif onayla(soru, "Yazdığın komut"):
             kaydet(gecmis, soru, "KOMUT ÇIKTISI: " + calistir(soru))
         return
+    ham = soru
     soru = sade(soru)
     k = kucuk(soru)
     onayli = False
@@ -1446,6 +1571,12 @@ def isle(model, gecmis, soru):
             return
         if is_:
             soru, k, onayli = is_, kucuk(is_), True
+    ogrendi = ogren(re.sub(r"^\s*" + HITAP + r"\s*,?\s*", "", ham, flags=re.I)) or begendi(soru)
+    if ogrendi:
+        print(f"\n{Y}{goster(ogrendi)}{N}")
+        kaydet(gecmis, soru, ogrendi)
+        gecmis[0]["content"] = sistem()
+        return
     if k in ("skiller", "skill", "skill listesi", "skilleri göster"):
         for s in skiller().values():
             print(f"  {M}{s['ad']}{N}: {goster(s['aciklama'])}")

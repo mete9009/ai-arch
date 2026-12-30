@@ -19,6 +19,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.yaz({"models": [{"name": "huihui_ai/qwen3.5-abliterated:4b"}]})
     def do_POST(self):
         gelen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        if "hata çıktı ve düzelttin" in gelen[-1]["messages"][0]["content"]:
+            gelen.pop(); return self.yaz({"message": ham({"ders": getattr(H, "ders", "")})})
         c = H.cevaplar.pop(0)
         if c == "DÖNGÜ":  # susmak bilmeyen model
             self.send_response(200); self.end_headers()
@@ -150,6 +152,15 @@ sessiz = proje("def main():\n    ad = input('sayı? ')\nx = 1", "main.py")
 o = dene_tty([sessiz, oyun, oyun], [("\n> ", "python ok oyunu yap\r"), ("[e/h] ", "e\r"), ("sayı? ", "4\r"), ("\n> ", "bende herhangi bir şey gözükmedi\r"), ("sayı? ", "5\r"), ("\n> ", "çalıştır\r"), ("sayı? ", "6\r"), ("\n> ", "çık\r")])
 assert "tahminin 4" in o and "tahminin 5" in o and "tahminin 6" in o and "sormadan" in gelen[1]["messages"][-1]["content"] and "gözükmedi" in gelen[2]["messages"][-1]["content"] and len(gelen) == 3, o
 o = dene([proje("print('selam')", "main.py"), proje("print('Merhaba Dünya')", "main.py")], 'python selam programı yaz ekrana "Merhaba Dünya" yazsın\nçık\n', "otomatik"); assert "koymamışım" in o and "Merhaba Dünya" in gelen[1]["messages"][-1]["content"] and len(gelen) == 2, o
+# öğrenme: ders saklanır, sonraki kodda ve yeniden açılınca modele gider; örnek kod ve hatadan ders de öyle
+o = dene([], "öğren: pencerelerde düğmeler büyük olsun\nbundan sonra bana reis de\nne öğrendin\nçık\n"); assert "Öğrendim: pencerelerde" in o and "2. bundan sonra bana reis de" in o and not gelen, o
+H.ders = "Sıfıra bölmeden önce böleni kontrol et."
+o = dene([proje("print(1/0)", "main.py"), proje("print('ders-tamam')", "main.py"), proje("print('iki')", "main.py")], "python zeybek programı yaz\nellerine sağlık\npython zeybek müziği programı yaz\nçık\n", "otomatik")
+ss = [g["messages"][0]["content"] for g in gelen]
+assert "düğmeler büyük olsun" in ss[0] and "ders çıkardım" in o and "örnek olarak sakladım" in o and "Sıfıra bölmeden" in ss[2], o; H.ders = ""
+o = dene([cevap("cevap", "selam reis")], "selam\nunut 1\nunut 1\nçık\n"); assert "bana reis de" in gelen[0]["messages"][0]["content"] and "düğmeler" not in gelen[0]["messages"][0]["content"] and o.count("Unuttum") == 2
+open(EV + "/yilan.py", "w").write("YILAN = 1\n"); o = dene([proje("print(1)")], "öğren yilan.py\npython yılan oyunu yaz\nçık\n", "otomatik"); assert "Örnek olarak aldım" in o and "YILAN = 1" in gelen[0]["messages"][0]["content"], o
+__import__("shutil").rmtree(EV + "/ogrendiklerim")
 # değişiklik bozuk çıkarsa çalışan eski hali geri gelir
 o = dene([proje("print('saglam')", "main.py")] + [proje("print(1/0)", "main.py")] * 5, "python fal programı yaz\nkod daha renkli olsun\nçalıştır\nçık\n", "otomatik"); assert "geri aldım" in o and "saglam" in o.split("geri aldım")[1], o
 n = len(os.listdir(EV + "/projeler"))
