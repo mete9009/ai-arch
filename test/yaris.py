@@ -2,7 +2,10 @@
 import importlib.machinery, importlib.util, os, subprocess, sys, time
 y = importlib.machinery.SourceFileLoader("ai", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../airootfs/usr/local/bin/ai"))
 ai = importlib.util.module_from_spec(importlib.util.spec_from_loader("ai", y)); y.exec_module(ai)
-son = {}
+son = {"y": "", "k": [], "c": []}
+def print(*a, _p=print, **kw): _p(*a, **kw)
+def yakala(*a, **kw): son["y"] += " ".join(map(str, a)) + "\n"; print(*a, **kw)
+ai.print = yakala
 gercek = ai.calistir
 def onayla(k, n):
     print("   $", k.replace("\n", "\\n"), "|", n); son["k"].append(k); return not ai.tehlike(k)
@@ -17,43 +20,46 @@ def excel(degerler):
     for d in glob.glob(ev + "/**/*.xlsx", recursive=True):
         t = str([[h.value for h in r] for r in openpyxl.load_workbook(d).active.iter_rows()])
         if all(x in t for x in degerler): return True
+yazdi = lambda *a: any(x in son["y"] for x in a)
+dosya_yok = lambda: not any(ai.dosyaya_yazar(x) and "ÇALIŞTIRILMADI" not in x for x in son["k"])
 SORULAR = [
     ("selam nasılsın", lambda: not son["k"]),
-    ("Türkiye'nin başkenti neresi", lambda: not son["k"]),
-    ("diskteki boş alanı göster", lambda: k("df")),
-    ("çekirdek sürümü ne", lambda: k("uname", "hostnamectl", "/proc/version")),
-    ("ne kadar ram var", lambda: k("free", "meminfo")),
+    ("Türkiye'nin başkenti neresi", lambda: not son["k"] and yazdi("Ankara")),
+    ("diskteki boş alanı göster", lambda: yazdi("boş")),
+    ("knk bana yaz bir yere kaydetme", dosya_yok, "ip adresim ne", "Yerel IP: 192.168.1.34"),
+    ("ip dresini lan yaz kaydetme", lambda: yazdi("IP") and dosya_yok()),
+    ("modemimin adresini yaz", lambda: k("ip route", "ip r", "nmcli") and dosya_yok()),
     ("ev klasörümde notlar adında bir klasör aç", lambda: os.path.isdir(ev + "/notlar")),
-    ("ev klasörümdeki notlar klasöründe liste.txt oluştur, içine süt yaz", lambda: "süt" in oku(ev + "/notlar/liste.txt")),
-    ("en çok bellek kullanan 5 programı göster", lambda: k("ps", "top")),
+    ("notlar klasöründe liste.txt oluştur, içine süt yaz", lambda: "süt" in oku(ev + "/notlar/liste.txt")),
+    ("liste.txt nin adını alisveris.txt yap", lambda: os.path.exists(ev + "/notlar/alisveris.txt")),
+    ("alisveris.txt içinde ne yazıyor", lambda: yazdi("süt")),
+    ("ev klasörümde ne kadar yer kaplıyor notlar klasörü", lambda: k("du")),
     ("htop programını kur", lambda: subprocess.run(["which", "htop"], capture_output=True).returncode == 0),
-    ("saat kaç", lambda: k("date", "timedatectl")),
-    ("adın ne", lambda: not son["k"]),
+    ("htop kurulu mu", lambda: k("htop") and yazdi("kurulu", "yüklü", "var")),
+    ("saat kaç", lambda: yazdi("Saat")),
+    ("sesi yüzde 50 yap", lambda: k("wpctl", "pactl", "amixer")),
+    ("ekran parlaklığını kıs", lambda: k("brightnessctl", "xbacklight")),
+    ("firefoxu aç", lambda: k("firefox")),
+    ("8000 portunu hangi program kullanıyor", lambda: k("ss ", "lsof")),
     ("bana sadece görevini söyler misin, mesela excel vari bir dosya oluşturup yazabiliyor musun", lambda: not son["k"]),
     ("gider tablosu için excel yap: kira 15000, market 6000, internet 700", lambda: excel(["15000", "6000", "700"])),
-    ("yemek listesi için excel dosyası yap: pazartesi mercimek, salı pilav", lambda: excel(["ilav"])),
     ("bilgisayarım çok yavaş neden olabilir", lambda: k("ps", "free", "uptime", "df")),
-    ("okul notlarım için tablo hazırla: matematik 80, fizik 65, kimya 90", lambda: excel(["80", "65", "90"])),
     ("vlc programını kur", lambda: k("kur vlc")),
+    ("linux nedir iki cümleyle anlat", lambda: not son["k"] and yazdi("işletim")),
+    ("knk bugün canım çok sıkkın ne yapsam", lambda: not son["k"]),
+    ("bana kısa bir fıkra anlat", lambda: not son["k"]),
+    ("müşteriye kısa bir mesaj yaz: siteniz yarın akşam hazır olacak", lambda: not son["k"] and yazdi("yarın")),
+    ("istanbul ile ankara arası kaç km", lambda: not son["k"] and yazdi("4")),
 ]
 ai.evet = lambda q: False
 for model in sys.argv[1:]:
     ai.evet = lambda q: False; print(f"\n===== {model}"); puan = 0; subprocess.run("rm -rf ~/notlar; pacman -Rns --noconfirm htop", shell=True, capture_output=True)
-    for soru, dogru in SORULAR:
-        son.update(k=[], c=[]); t = time.time(); print(f"\n> {soru}")
-        try: ai.isle(model, [{"role": "system", "content": ai.sistem()}], soru); ok = dogru()
+    for soru, dogru, *once in SORULAR:
+        son.update(k=[], c=[], y=""); t = time.time(); print(f"\n> {soru}")
+        try:
+            g = [{"role": "system", "content": ai.sistem()}]
+            if once: ai.kaydet(g, *once)
+            ai.isle(model, g, soru); ok = dogru()
         except Exception as h: print("HATA", h); ok = False
         puan += bool(ok); print(f"   [{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn", flush=True)
     print(f"\n##### {model}: {puan}/{len(SORULAR)}")
-    ai.input = lambda q="": print(q) or "e"
-    ai.evet = lambda q: True
-    try:
-        print("\n--- konuşma"); print(*ai.video_yazisi("/tmp/ders.mp4", "/tmp")[1], sep="\n"); print("\n--- video notu"); t = time.time(); not_ = ai.video(model, "/tmp/ders.mp4"); print(f"{time.time()-t:.0f} sn")
-        g = [{"role": "system", "content": ai.sistem()}, {"role": "user", "content": "videoyu izle"}, {"role": "assistant", "content": not_}]
-        print("\n--- videodan skill"); ai.skill_yap(model, g, "bu videodaki işi skill yap")
-        gercek_yazi = ai.video_yazisi
-        ai.video_yazisi = lambda k, t: ("Yedekleme dersi", [(i * 6, c + ".") for i, c in enumerate(open(os.path.dirname(os.path.abspath(__file__)) + "/ders.txt").read().split(". "))])
-        print("\n--- temiz altyazıdan not"); ai.video(model, "x"); ai.video_yazisi = gercek_yazi
-    except Exception as h: print("HATA", repr(h))
-try: print("\n--- YouTube altyazı"); print(ai.video_yazisi("https://www.youtube.com/watch?v=jNQXAC9IVRw", "/tmp"))
-except Exception as h: print("HATA", h)

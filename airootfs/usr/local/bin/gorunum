@@ -5,6 +5,7 @@ set -uo pipefail
 k=kullanici
 systemctl daemon-reload 2>/dev/null
 systemctl enable -q nvidia-ekran.service
+pacman -Q bluez >/dev/null 2>&1 && systemctl enable -q --now bluetooth.service 2>/dev/null
 
 if command -v plymouthd >/dev/null; then
   # Kapanışta animasyon yok: takılırsa sebebi görünsün

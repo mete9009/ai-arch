@@ -95,3 +95,8 @@ openssh
 lightdm
 lightdm-gtk-greeter
 plymouth
+# Bluetooth ve ekran parlaklığı
+bluez
+bluez-utils
+blueman
+brightnessctl
