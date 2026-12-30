@@ -9,7 +9,7 @@ license=(MIT)
 depends=(python sudo curl)
 while read -r _p; do depends+=("$_p"); done < <(grep -vE '^[[:space:]]*(#|$)' "$AI_ARCH_KOK/ek-paketler.txt")
 install=ai-arch.install
-options=(!strip)
+options=(!strip !debug)
 
 package() {
   local k="$AI_ARCH_KOK/airootfs" f
