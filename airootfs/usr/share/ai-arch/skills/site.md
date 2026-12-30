@@ -1,7 +1,7 @@
 ---
 ad: site
 aciklama: PHP web sitesi hazırlar ve tarayıcıda açar
-anahtar: site, web sayfası, tasarım
+anahtar: web site, web sayfa, siteyi, sitemi, sitede, sitenin
 ---
 1. Site yaptırmak için kullanıcı "... için web sitesi yap" demeli. Siteler ~/projeler içindedir.
 2. Yazılar icerik.json, renkler assets/css/common.css içindedir.

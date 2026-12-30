@@ -26,6 +26,7 @@ Cevabın her zaman JSON: {"eylem": "komut" ya da "cevap", "metin": "...", "komut
 - Komutu sistem çalıştırır, gerçek çıktıyı sana verir. Çıktıyı ASLA uydurma, komut çalışmadan sonuç söyleme.
 - Kullanıcı bir bilgi istediyse cevabında o bilginin kendisini (sayıyı, adresi, listeyi) yaz. "Baktım", "çektim" demek cevap değildir.
 - "yaz", "söyle", "göster" ekrana yaz demektir. Kullanıcı açıkça dosya istemedikçe hiçbir şeyi dosyaya kaydetme, komutta > kullanma. "kaydetme", "silme", "kurma" gibi sözler OLUMSUZDUR: onu yapma.
+- Genel bilgi sorularını (coğrafya, tarih, tarif, hesap) kendi bildiğinle hemen cevapla; internet ya da araç gerekiyor deme.
 - Sohbet, tanışma, genel bilgi ve "yapabilir misin" soruları eylem "cevap": "komut" boş kalır. Sadece istenen işi yap, istenmeyen işi ekleme.
 - Yönetici işi için sudo kullan. Etkileşimli komut (nano, vim, top) kullanma.
 - Komut hata verirse sebebini düzeltip başka bir komut dene. Yapılmamış işe yapıldı deme.
@@ -139,6 +140,43 @@ def kod_modeli_indir():
         with open(os.path.dirname(KAYIT) + "/kod-modeli", "w", encoding="utf-8") as f:
             f.write(ad)
         print(f"{Y}Tamam, kodları artık bu model yazacak.{N}")
+
+
+IYI_MODEL = "huihui_ai/gemma-4-abliterated:latest"
+
+
+def iyi_model(sorarak=False):
+    """Türkçesi daha iyi olan modeli indirip varsayılan yapar. sorarak=True: açılışta bir kere önerir."""
+    isaret = os.path.dirname(KAYIT) + "/model-onerildi"
+    if model_oku() == IYI_MODEL:
+        if not sorarak:
+            print("Zaten en iyi model açık.")
+        return False
+    try:
+        with open("/proc/meminfo") as f:
+            ram = int(f.readline().split()[1]) / 1024**2
+        uygun = kalici_mi() and ram > 13 and shutil.disk_usage("/").free > 14 * 1024**3
+    except (OSError, ValueError):
+        uygun = False
+    if not uygun:
+        if not sorarak:
+            print(f"{S}Bunun için kalıcı mod, 16 GB RAM ve 14 GB boş yer lazım.{N}")
+        return False
+    if sorarak and (os.path.exists(isaret) or not cikti("curl", "-sIm4", "https://registry.ollama.ai")):
+        return False
+    os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
+    open(isaret, "w").close()
+    print(f"\nTürkçesi çok daha iyi bir model var: Gemma 4 (sansürsüz). 9,6 GB, ücretsiz, bir kere iner.\n{G}Sonra da indirebilirsin: türkçe model{N}")
+    if not evet("Şimdi indireyim mi? [e/h] "):
+        return False
+    if subprocess.run(["ollama", "pull", IYI_MODEL]).returncode:
+        print(f"{S}İnmedi. 'türkçe model' yazınca kaldığı yerden devam eder.{N}")
+        return False
+    if subprocess.run(["sudo", "sed", "-i", f"s|^MODEL=.*|MODEL={IYI_MODEL}|", AYAR]).returncode or model_oku() != IYI_MODEL:
+        print(f"{S}Model indi ama ayarı değiştiremedim.{N}")
+        return False
+    print(f"{Y}Tamam, artık yeni modelle konuşuyorsun.{N}")
+    return True
 
 
 def istek(yol, veri=None, sure=900):
@@ -262,6 +300,8 @@ def calistir(komut):
 def duzelt(komut):
     """Modelin sık yanlış yazdığı 'pacman -S paket' komutunu, onay bekleyip takılmayan 'kur paket' yapar."""
     komut = komut.translate(str.maketrans("’‘“”", "''\"\""))
+    if "--noconfirm" not in komut:
+        komut = re.sub(r"\bpacman\s+(-(?:S(?![siq])|R|U)\w*)(?=\s+\S)(?=.*(&&|;|\|))", r"pacman --noconfirm \1", komut)
     m = re.fullmatch(r"\s*(?:sudo\s+)?pacman\s+((?:-\S+\s+)*-S[yu]*(?:\s+-\S+)*)((?:\s+[a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*)+)((?:\s+-\S+)*)\s*", komut)
     return "kur" + m[2] if m else komut
 
@@ -288,9 +328,29 @@ def dosya_istedi(soru):
     return bool(re.search(r"dosya|kaydet|oluştur|hazırla|ekle|değiştir|ayar|düzelt|kur|skill|liste yap|not al|yedek|rapor|içine|\.\w{2,4}\b|\bmasaüstü|klasör", k)) or len(k) > 160
 
 
+def bos_soz(metin, komut_calisti):
+    """Cevap işi yapmadan 'yapıyorum' diyorsa ya da yarıda kesildiyse modele geri söylenecek uyarı."""
+    if metin.rstrip().endswith(":"):
+        return "Cevabın yarım kaldı. Devamını da ekleyip tek paragrafta, eksiksiz yaz (madde listesi yapma)."
+    if not komut_calisti and re.search(r"(kur|aç|oluştur|yaz|hazırl|indir|ayarl|değiştir|taş|kopyal|kontrol ed|bak|yap|sil|kaldır)\w*(yorum|dım|dim|dum|düm|tım|tim|tum|tüm)\b|başarıyla|(kurul|oluşturul|ayarlan|değiştiril|açıl)(du|dı|di)\b", kucuk(metin)) and len(metin) < 200:
+        return "Henüz hiçbir komut çalışmadı, bir şey yapılmış değil. Bilgisayarda iş gerekiyorsa eylem \"komut\" ile komutu ver. Gerekmiyorsa istenen metnin ya da cevabın kendisini yaz."
+    return ""
+
+
+def bulunanlar(komut, cikti_):
+    """Komut 'böyle bir dosya yok' dediyse aynı adlı dosyaları arayıp modele yerini söyler."""
+    if not re.search(r"No such file|Böyle bir dosya|bulunamadı", cikti_):
+        return ""
+    yer = []
+    for ad in {os.path.basename(x.strip("'\"").rstrip("/")) for x in komut.split() if re.search(r"[./]", x)} | {x for x in re.findall(r"/([\w. -]+?)/", komut)}:
+        if len(ad) > 2 and not ad.startswith("-") and ad not in ("home", "kullanici", "root", "dev", "null", "usr", "bin"):
+            yer += cikti("find", EV, "-maxdepth", "5", "-not", "-path", "*/.*", "-iname", ad).splitlines()[:4]
+    return "\nBU ADLA BULUNANLAR (büyük-küçük harf ve klasör farkına dikkat et, tam yolu kullan): " + ", ".join(sorted(set(yer))[:6]) if yer else ""
+
+
 def tur(model, gecmis, soru=""):
     """Bir isteği bitene kadar yürütür, başarıyla çalışan komutları döndürür."""
-    calisan, onceki, bozuk = [], None, False
+    calisan, onceki, bozuk, uyarildi = [], None, False, 0
     for _ in range(MAKS_ADIM):
         m = sor(model, gecmis, KALIP)
         if m is None:
@@ -298,6 +358,11 @@ def tur(model, gecmis, soru=""):
             return calisan
         eylem, metin, komut = m["eylem"], str(m["metin"]).strip(), duzelt(str(m["komut"]).strip())
         gecmis.append({"role": "assistant", "content": json.dumps(m, ensure_ascii=False)})
+        uyari = bos_soz(metin, onceki is not None) if soru and (eylem != "komut" or not komut) and uyarildi < 2 else ""
+        if uyari:
+            uyarildi += 1
+            gecmis.append({"role": "user", "content": uyari})
+            continue
         if eylem != "komut" or not komut:
             print(f"\n{Y}{goster(metin) or '(boş cevap)'}{N}")
             if bozuk:
@@ -314,6 +379,10 @@ def tur(model, gecmis, soru=""):
         elif onayla(komut, metin):
             sonuc = "KOMUT ÇIKTISI: " + calistir(komut)
             bozuk = "çıkış kodu: 0\n" not in sonuc
+            if bozuk and sonuc.endswith("çıkış kodu: 1\n") and re.search(r"\b(grep|pgrep|find|ss|lsof)\b", komut):
+                bozuk = False
+                sonuc += "(sonuç yok: aranan şey bulunmadı)"
+            sonuc += bulunanlar(komut, sonuc)
             servis = re.search(r"systemctl\s+(?:--now\s+)?(?:re)?(?:start|enable)\s+(?:--now\s+)?([\w@.-]+)", komut)
             if servis:
                 p = subprocess.run(["systemctl", "is-active", "--", servis[1]], capture_output=True, text=True)
@@ -859,7 +928,7 @@ def yardim():
   https://youtu.be/... izle, önemli yerleri not al
   bunu skill yap          (az önce yaptığımızı öğrenir)
   skill yap: ...          (tarif ettiğin işi öğrenir)
-Kısa komutlar: güncelle, kod modeli (daha iyi kod yazan model indirir), skiller, izin, yeni, yardım, çık""")
+Kısa komutlar: güncelle, türkçe model (Türkçesi daha iyi model indirir), kod modeli (daha iyi kod yazan model indirir), skiller, izin, yeni, yardım, çık""")
 
 
 def kaydet(gecmis, soru, metin):
@@ -983,7 +1052,7 @@ BILGI = [
 def bilgi(soru):
     """Kısa ve net bilgi sorularına gerçek değeri okuyup cevap verir; iş isteyen cümleleri modele bırakır."""
     k = kucuk(soru)
-    if len(k.split()) > 9 or re.search(r"\d+\.\d+|nedir|ne demek|ne işe|nasıl|neden|niye|değiştir|sabitle|gizle|temizle|boşalt|ayarla|artır|azalt|kapat|\baç\b|\bkur|yükle|program(ı|ını)? yaz|script|python|php|kod|excel|tablo|sınır|öner|al(sam|ayım)", k):
+    if len(k.split()) > 9 or re.search(r"\d+\.\d+|nedir|ne demek|ne işe|nasıl|neden|niye|değiştir|sabitle|gizle|temizle|boşalt|ayarla|artır|azalt|kapat|\baç\b|\bkur|yükle|program(ı|ını)? yaz|script|python|php|kod|excel|tablo|klasör|sınır|öner|al(sam|ayım)", k):
         return None
     if re.search(r"kaydet|dosya", k) and dosya_istedi(soru):
         return None
@@ -1089,6 +1158,11 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print()
             return
+    try:
+        if iyi_model(sorarak=True):
+            model = model_oku()
+    except (EOFError, KeyboardInterrupt):
+        print()
     print(f"{G}Yazman yeterli. Neler yapabildiğim için: yardım. İlk cevap biraz geç gelir.{N}")
     gecmis = [{"role": "system", "content": sistem()}]
     while True:
@@ -1108,6 +1182,10 @@ def main():
             continue
         if k in ("yardım", "yardim"):
             yardim()
+            continue
+        if k in ("türkçe model", "turkce model"):
+            if iyi_model():
+                os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
             continue
         if k in ("kod modeli", "kod modeli indir"):
             kod_modeli_indir()

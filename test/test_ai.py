@@ -77,6 +77,13 @@ o = dene([cagri("echo 1"), cagri("echo 2"), cagri("echo 3"), cevap("cevap", "old
 o = dene([cagri("echo a > ~/k.txt")], "bana yaz bir yere kaydetme\nçık\n", "otomatik"); assert not os.path.exists(EV + "/k.txt") and "istemedi" in son()
 o = dene([cagri("echo a > ~/k.txt")], "k.txt dosyası oluştur\nçık\n", "otomatik"); assert os.path.exists(EV + "/k.txt")
 o = dene([], "echo dogrudan-$((1+1))\nrm " + EV + "/k.txt\nhayır\nçık\n", "otomatik"); assert "dogrudan-2" in o and "DİKKAT" in o and os.path.exists(EV + "/k.txt") and not gelen
+# iş yapmadan "kuruyorum" diyemez, yarım cevap veremez, kayıp dosyanın yerini öğrenir
+o = dene([cevap("cevap", "htop programını kuruyorum."), cagri("echo tamam")], "htop bak\nçık\n", "otomatik"); assert "kuruyorum" not in o and "Henüz hiçbir komut" in gelen[1]["messages"][-1]["content"]
+o = dene([cevap("cevap", "Birkaç öneri:"), cevap("cevap", "Yürü biraz.")], "canım sıkkın\nçık\n"); assert "Yürü" in o and "öneri:" not in o
+os.makedirs(EV + "/Belgem", exist_ok=True); open(EV + "/Belgem/liste.txt", "w").close()
+o = dene([cagri("cat liste.txt")], "liste.txt oku\nçık\n", "otomatik"); assert "/Belgem/liste.txt" in son(), son()
+o = dene([cagri("grep yokboyle /etc/hosts")], "ara\nçık\n", "otomatik"); assert "sonuç yok" in son() and "Dikkat" not in o
+assert ai.duzelt("sudo pacman -S firefox && firefox") == "sudo pacman --noconfirm -S firefox && firefox" and ai.duzelt("pacman -Ss a | head") == "pacman -Ss a | head"
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
 # kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
@@ -107,7 +114,7 @@ ai.b_ip = lambda: "IP"
 ai.BILGI = [(a, (lambda: "IP") if f_.__name__ == "b_ip" else f_) for a, f_ in ai.BILGI]
 for q, bek in {"ip adresimi göster": "IP", "ip dresini yaz kaydetme": "IP", "ip adresimi bir dosyaya kaydet": None, "ip adresimi değiştir": None, "ip nedir": None, "ne kadar ram var": "RAM", "bellegim ne kadar": "RAM",
     "diskteki boş alanı göster": "boş", "saat kaç": "Saat", "en çok bellek kullanan 5 programı göster": "En çok", "python ile saat kaç yazan program yaz": None, "işlemcim ne": "İşlemci", "bilgisayarım çok yavaş neden olabilir": None,
-    "çekirdek sürümü ne": "çekirdek", "selam nasılsın": None, "vlc kur": None}.items():
+    "çekirdek sürümü ne": "çekirdek", "selam nasılsın": None, "vlc kur": None, "notlar klasörü ne kadar yer kaplıyor": None}.items():
     r = ai.bilgi(q); assert (r is None) if bek is None else (r and bek in r), (q, r)
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q
