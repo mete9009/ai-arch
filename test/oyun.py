@@ -53,7 +53,7 @@ def oyna():
         yz = [str(b.cget("text")) for b in gez(ust[0]) if b.winfo_class() in ("Button", "TButton")]
         print("PENCERE KUTUSU", yz, "adım", r.adim, flush=True); r.kutu += 1
         ad = "Yeniden" if r.kutu == 1 else "Tamam"
-sec = [b for b in gez(ust[0]) if b.winfo_class() in ("Button", "TButton") and ad.lower() in str(b.cget("text")).lower()]
+        sec = [b for b in gez(ust[0]) if b.winfo_class() in ("Button", "TButton") and ad.lower() in str(b.cget("text")).lower()]
         if sec: sec[0].invoke()
         return
     g = [w for w in hepsi if w.winfo_class() in ("Entry", "TEntry")]
