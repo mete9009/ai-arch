@@ -1,0 +1,40 @@
+name: Paketi yayınla
+# kararli dalına gelen her sürüm pacman deposuna konur; kullanıcı "sudo pacman -Syu" ile alır
+on:
+  push:
+    branches: [kararli]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: paket
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: kararli
+          fetch-depth: 0
+      - name: Derle
+        run: |
+          surum="1.$(git rev-list --count HEAD)"
+          docker run --rm -v "$PWD":/repo:ro -v /tmp/depo:/depo archlinux:latest bash -ec "
+            pacman -Syu --noconfirm fakeroot binutils >/dev/null 2>&1
+            bash /repo/paket/yap.sh /depo $surum"
+          sudo chown -R "$USER" /tmp/depo; rm -f /tmp/depo/*.tar.gz /tmp/depo/*.old; ls -lh /tmp/depo
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view depo >/dev/null 2>&1 || gh release create depo --prerelease --target main --title "Paket deposu" --notes "pacman'ın kullandığı dosyalar. Elle indirmen gerekmez: sudo pacman -Syu"
+          # önce paket, sonra liste: liste olmayan pakete işaret etmesin
+          gh release upload depo /tmp/depo/*.pkg.tar.zst --clobber
+          gh release upload depo /tmp/depo/ai-arch.db /tmp/depo/ai-arch.files --clobber
+          gh release view depo --json assets --jq '.assets|sort_by(.createdAt)|map(.name)|map(select(endswith(".zst")))|.[:-3][]' | while read -r a; do gh release delete-asset depo "$a" -y; done
+      - name: Temiz Arch'ta dene
+        run: |
+          docker run --rm archlinux:latest bash -ec '
+            printf "\n[ai-arch]\nSigLevel = Optional TrustAll\nServer = https://github.com/mete9009/ai-arch/releases/download/depo\n" >> /etc/pacman.conf
+            for i in 1 2 3; do pacman -Syu --noconfirm ai-arch >/tmp/l 2>&1 && break; sleep 20; done; tail -5 /tmp/l
+            pacman -Q ai-arch; pacman -Qkk ai-arch; command -v ai php wg; python -c "import tkinter"; echo TAMAM'

@@ -63,10 +63,12 @@ v = dogrudan("kur", "cow_spacesize=4G"); v.kabuk("echo EVET | kalici-kur", 180);
 yaz("== 2. İlk kalıcı açılış ve güncelleme")
 v = dogrudan("yukselt", "cow_label=AIKALICI")
 v.tus("1234\n"); time.sleep(2); v.tus("1234\n"); time.sleep(3); v.tus("h\n"); time.sleep(40); v.foto("01-eski-masaustu")
-v.kabuk("curl -fsSL https://github.com/mete9009/ai-arch/raw/kararli/airootfs/usr/local/bin/guncelle -o /tmp/g; bash /tmp/g </dev/null 2>&1 | tail -4", 400)
-A = "env LANG=tr_TR.UTF-8 AI_ARCH_ADRES=http://10.0.2.2:8099/yeni.tgz"
-v.kabuk(f"{A} guncelle </dev/null 2>&1 | tail -15", 500)
-v.kabuk(f"{A} guncelle </dev/null 2>&1 | tail -8", 500)
+ESKI = "c9a7d5e"  # pacman paketinden önceki son sürüm
+v.kabuk(f"curl -fsSL https://raw.githubusercontent.com/mete9009/ai-arch/{ESKI}/airootfs/usr/local/bin/guncelle -o /tmp/g; AI_ARCH_ADRES=https://codeload.github.com/mete9009/ai-arch/tar.gz/{ESKI} bash /tmp/g </dev/null 2>&1 | tail -4; ls /usr/local/bin", 500)
+v.kabuk("env LANG=tr_TR.UTF-8 AI_ARCH_ADRES=http://10.0.2.2:8099/yeni.tgz AI_ARCH_DEPO=http://10.0.2.2:8099/depo guncelle </dev/null 2>&1 | tail -30", 500)
+v.kabuk("pacman -Q ai-arch; pacman -Qkk ai-arch; ls /usr/local/bin; tail -8 /etc/pacman.conf; ls -l /etc/pacman.d/hooks; grep MODEL /etc/ai/ayar.conf")
+shutil.copytree("depo2", "depo", dirs_exist_ok=True)
+v.kabuk("runuser -u kullanici -- env LANG=tr_TR.UTF-8 sudo -n true; echo; env LANG=tr_TR.UTF-8 pacman -Syu --noconfirm > /tmp/syu 2>&1; echo kod:$?; grep -iE 'hata|error|uyarı|warning' /tmp/syu | head -20; tail -25 /tmp/syu; pacman -Q ai-arch; df -h / | tail -1", 1500)
 time.sleep(8); v.foto("02-guncel-masaustu")
 v.kabuk("systemctl is-enabled lightdm plymouth-poweroff nvidia-ekran; systemctl get-default; cat /home/kullanici/.bash_profile; systemctl cat plymouth-start plymouth-quit plymouth-quit-wait lightdm | grep -v '^#'; ls -la /home/kullanici/*/ | head -40")
 v.kabuk("mkdir -p /mnt/e; mount /dev/sda2 /mnt/e || mount /dev/sdb2 /mnt/e; cat /mnt/e/loader/entries/0*.conf; ls /mnt/e/loader/entries; umount /mnt/e; modinfo nvidia_drm | grep -E 'alias|modeset'; grep -rs nvidia /usr/lib/modprobe.d /usr/lib/modules-load.d /usr/share/X11/xorg.conf.d | head")

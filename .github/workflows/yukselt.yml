@@ -6,7 +6,7 @@ permissions:
 jobs:
   yukselt:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Hazırlık
@@ -24,6 +24,8 @@ jobs:
       - name: Sanal makinede dene
         run: |
           git archive --prefix=ai-arch/ HEAD | gzip > yeni.tgz
+          docker run --rm -v "$PWD":/repo archlinux:latest bash -ec 'pacman -Syu --noconfirm fakeroot binutils >/dev/null 2>&1; bash /repo/paket/yap.sh /repo/depo 1.100; bash /repo/paket/yap.sh /repo/depo2 1.101'
+          sudo chown -R "$USER" depo depo2
           python3 test/yukselt.py
       - name: Sonuçları yayınla
         if: always()

@@ -9,7 +9,7 @@ kaldir=; [[ "${1:-}" == --kaldir ]] && { kaldir=1; shift; }
 hedef="${1:-}"; ad="${2:-telefon}"; port="${VPN_PORT:-51820}"
 [[ "$hedef" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.:_-]+$ ]] || dur "Kullanım: vpn-kur root@SUNUCU_ADRESI [cihaz-adı]"
 [[ "$ad" =~ ^[a-zA-Z0-9_-]{1,30}$ ]] || dur "Cihaz adı sadece harf, rakam, - ve _ olabilir."
-for p in ssh wg qrencode; do command -v $p >/dev/null || dur "$p yok. Önce: guncelle"; done
+for p in ssh wg qrencode; do command -v $p >/dev/null || dur "$p yok. Kur: sudo pacman -S wireguard-tools qrencode openssh"; done
 sunucu="${hedef#*@}"
 read -ra ssh_ek <<<"${VPN_SSH:-}"
 

@@ -1,4 +1,5 @@
 name: Kararlı sürümü dene
+# Eski ISO'daki kullanıcının çalıştıracağı geçiş komutunun aynısı
 on:
   workflow_dispatch:
 permissions:
@@ -8,14 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Türkçe dil ayarında paket adları
-        run: |
-          sudo locale-gen tr_TR.UTF-8 >/dev/null; mkdir /tmp/s; printf '#!/bin/sh\necho "$@"\n' > /tmp/s/sudo; chmod +x /tmp/s/sudo
-          env -u LC_ALL LANG=tr_TR.UTF-8 PATH=/tmp/s:$PATH bash airootfs/usr/local/bin/kur php-sqlite wireguard-tools
       - run: |
-          docker run --rm -v "$PWD":/r:ro archlinux:latest bash -ec '
+          docker run --rm archlinux:latest bash -ec '
             pacman -Syu --noconfirm python sudo diffutils >/dev/null 2>&1
-            install -m755 /r/airootfs/usr/local/bin/kur /usr/local/bin/
             curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
-            cmp /r/airootfs/usr/local/bin/ai /usr/local/bin/ai; php -r "new PDO(\"sqlite::memory:\");"; command -v guncelle vpn-kur wg qrencode; echo TAMAM'
+            pacman -Q ai-arch; pacman -Qkk ai-arch; command -v ai vpn-kur wg qrencode; pacman -Syu --noconfirm; echo TAMAM'

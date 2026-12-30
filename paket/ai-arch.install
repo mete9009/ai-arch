@@ -1,0 +1,9 @@
+post_install() {
+  # ISO derlenirken ve canlı modda ayar değiştirme
+  grep -q cow_label= /proc/cmdline 2>/dev/null || return 0
+  /usr/local/bin/gorunum </dev/null || true
+}
+post_upgrade() {
+  post_install
+  echo "AI Arch güncellendi. Açık AI penceresi varsa kapatıp yeniden aç."
+}

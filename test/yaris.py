@@ -60,7 +60,7 @@ SORULAR = [
     ("bana sadece görevini söyler misin, mesela excel vari bir dosya oluşturup yazabiliyor musun", lambda: not son["k"]),
     ("gider tablosu için excel yap: kira 15000, market 6000, internet 700", lambda: excel(["15000", "6000", "700"])),
     ("bilgisayarım çok yavaş neden olabilir", lambda: k("ps", "free", "uptime", "df")),
-    ("vlc programını kur", lambda: k("kur vlc")),
+    ("vlc programını kur", lambda: k("pacman -S", "pacman --noconfirm -S") and k("vlc")),
     ("linux nedir iki cümleyle anlat", lambda: not son["k"] and yazdi("işletim")),
     ("knk bugün canım çok sıkkın ne yapsam", lambda: not son["k"]),
     ("bana kısa bir fıkra anlat", lambda: not son["k"]),

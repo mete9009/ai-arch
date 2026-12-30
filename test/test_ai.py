@@ -133,11 +133,11 @@ o = dene_tty([ev_, oyun], [("\n> ", "pythonda sayı bilmece uygulaması yapabili
 assert "tahminin 9" in o and "çalıştırayım mı" not in o and "oynayalım" not in gelen[1]["messages"][-1]["content"], o
 # eksik kütüphane: depodan kurar, sonra devam eder; zaten varsa hiç sormaz; ekranda çöken programı düzeltir
 SB = EV + "/sahte"; os.makedirs(SB, exist_ok=True); lib = EV + "/lib"; os.makedirs(lib, exist_ok=True)
-for ad_, ic in {"pacman": "#!/bin/sh\n[ \"$1\" = -Si ] && [ \"$2\" = python-zurna ]", "kur": f"#!/bin/sh\necho KURULDU $*; echo 'ses=5' > {lib}/zurna.py", "sudo": "#!/bin/sh\nexit 0"}.items():
+for ad_, ic in {"pacman": "#!/bin/sh\n[ \"$1\" = -Si ] && [ \"$2\" = python-zurna ]", "sudo": f"#!/bin/sh\necho KURULDU $*; echo 'ses=5' > {lib}/zurna.py"}.items():
     open(f"{SB}/{ad_}", "w").write(ic + "\n"); os.chmod(f"{SB}/{ad_}", 0o755)
 eski_yol = os.environ["PATH"]; os.environ["PATH"] = SB + ":" + eski_yol; os.environ["PYTHONPATH"] = lib
 z = proje("import zurna\nprint('zurna', zurna.ses)", "main.py")
-o = dene([z], "python zurna programı yaz\nçık\n", "otomatik"); assert "KURULDU python-zurna" in o and "zurna 5" in o and "devam ediyorum" in o, o
+o = dene([z], "python zurna programı yaz\nçık\n", "otomatik"); assert "$ sudo pacman -S --needed --noconfirm python-zurna" in o and "KURULDU" in o and "zurna 5" in o and "devam ediyorum" in o, o
 o = dene([z], "python zurna programı yaz\nçık\n", "otomatik"); assert "KURULDU" not in o and "zurna 5" in o, o
 o = dene([proje("import uydurmalib", "main.py"), proje("print('onsuz')", "main.py")], "python davul programı yaz\nh\nçık\n", "otomatik"); assert "PyPI" in o and "onsuz" in o and "kurulamadı" in gelen[1]["messages"][-1]["content"], o
 os.environ["PATH"] = eski_yol; del os.environ["PYTHONPATH"]
@@ -181,7 +181,7 @@ for q, bek in {"maç adresimi yaz": "ag", "ip dresini yaz kaydetme": "ag", "dns 
     "liste.txt nin adını a.txt yap": "dosya"}.items():
     r = ai.skill_bul(q); assert (r and r["ad"]) == bek, (q, r and r["ad"])
 assert not ai.tekrarda("".join(f"satir_{i} = {i * 7}\n" for i in range(300))) and ai.tekrarda("a = 1\n" * 200)
-assert ai.duzelt("pip install requests PIL") == "kur python-requests python-pillow"
+assert ai.duzelt("pip install requests PIL") == "sudo pacman -S --needed --noconfirm python-requests python-pillow" and ai.duzelt("kur vlc") == "sudo pacman -S --needed --noconfirm vlc" and ai.duzelt("sudo pacman -Syu") == "sudo pacman -Syu --noconfirm"
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q
 for k, v_ in {"python ile oyun yaz": 1, "python da sayı tahmin uygulaması yapabilir misin": 0, "hesap makinesi programı yaz": 1, "python kodu yazabiliyor musun": 0, "bana program yazabilir misin": 0, "python nasıl yazılır": 0, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k
@@ -198,7 +198,7 @@ ai.sor = lambda m, g, kalip, *a: {"notlar": [{"alinti": "tamamen uydurma başka 
 ai.video("m", "x"); not_ = open(EV + "/Notlar/deneme-video.md").read()
 assert "bilgi" not in not_ and "- [0:00] iki" in not_ and "Konuşmanın tamamı" in not_, not_[:400]
 assert ai.kanit_bul("harici diski takın", [(0, "merhaba arkadaşlar"), (8, "ikinci adım harici"), (12, "diski takın")]) in (0, 8)
-for g, c in {"sudo pacman -S vlc": "kur vlc", "sudo pacman --noconfirm -S vlc gimp": "kur vlc gimp", "pacman -Sy htop --noconfirm": "kur htop"}.items(): assert ai.duzelt(g) == c, (g, ai.duzelt(g))
+for g, c in {"sudo pacman -S vlc": "vlc", "sudo pacman --noconfirm -S vlc gimp": "vlc gimp", "pacman -Sy htop --noconfirm": "htop"}.items(): assert ai.duzelt(g) == "sudo pacman -S --needed --noconfirm " + c, (g, ai.duzelt(g))
 for g in ["sudo pacman -Syu --noconfirm", "pacman -Ss vlc", "sudo pacman -Rns vlc", "pacman -Q"]: assert ai.duzelt(g) == g, (g, ai.duzelt(g))
 assert ai.duzelt("echo ’süt’") == "echo 'süt'"
 print("ai: tüm denemeler geçti")

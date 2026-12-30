@@ -20,19 +20,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Eski sürümün üstüne güncelle
+      - name: Eski sürümden pacman paketine geçiş, sonra pacman -Syu
         run: |
-          mkdir /tmp/s && git archive --prefix=ai-arch/ HEAD | gzip > /tmp/s/a.tgz
-          docker run --rm -v /tmp/s:/s:ro -v "$PWD":/r:ro archlinux:latest bash -ec '
-            pacman -Syu --noconfirm python sudo >/dev/null 2>&1
-            install -m755 /r/airootfs/usr/local/bin/kur /usr/local/bin/
-            mkdir -p /usr/share/ai-arch/skills ~/skills; echo x > ~/skills/benim.md; echo x > /usr/share/ai-arch/ses.bin
-            AI_ARCH_ADRES=file:///s/a.tgz bash /r/airootfs/usr/local/bin/guncelle
-            for p in php wg qrencode ssh ai vpn-kur guncelle; do command -v $p; done
-            test -s ~/skills/benim.md; test -s /usr/share/ai-arch/ses.bin; test -f /usr/share/ai-arch/site/index.php; test -f /usr/share/ai-arch/skills/kod.md
-            php -r "new PDO(\"sqlite::memory:\");"
-            AI_ARCH_ADRES=file:///s/a.tgz guncelle
-            python -c "import tkinter"; pacman -Rdd --noconfirm tk >/dev/null; pacman -S --noconfirm xorg-server-xvfb xorg-xauth >/dev/null 2>&1; pacman -Rdd --noconfirm tk >/dev/null 2>&1 || true
+          docker run --rm -v "$PWD":/r:ro archlinux:latest bash -ec '
+            pacman -Syu --noconfirm python sudo fakeroot binutils diffutils >/dev/null 2>&1
+            bash /r/paket/yap.sh /depo 1.100 >/tmp/l 2>&1 || { cat /tmp/l; exit 1; }
+            mkdir -p /usr/share/ai-arch/skills ~/skills /etc/plymouth; echo x > ~/skills/benim.md; echo x > /usr/share/ai-arch/ses.bin; echo eski > /usr/share/ai-arch/skills/kod.md
+            for f in ai kur guncelle; do echo eski > /usr/local/bin/$f; done
+            AI_ARCH_DEPO=file:///depo bash /r/airootfs/usr/local/bin/guncelle
+            for p in php wg qrencode ssh ai vpn-kur; do command -v $p; done
+            test ! -e /usr/local/bin/kur; test ! -e /usr/local/bin/guncelle
+            test -s ~/skills/benim.md; test -s /usr/share/ai-arch/ses.bin; test -f /usr/share/ai-arch/site/index.php; grep -q "pacman -S" /usr/share/ai-arch/skills/kod.md
+            php -r "new PDO(\"sqlite::memory:\");"; pacman -Qkk ai-arch
+            bash /r/paket/yap.sh /depo 1.101 >/dev/null 2>&1; pacman -Syu --noconfirm | tail -4; test "$(pacman -Q ai-arch)" = "ai-arch 1.101-1"
+            pacman -S --noconfirm xorg-server-xvfb xorg-xauth >/dev/null 2>&1; pacman -Rdd --noconfirm tk >/dev/null
             PYTHONDONTWRITEBYTECODE=1 python /r/test/kutuphane.py'
   model:
     runs-on: ubuntu-latest

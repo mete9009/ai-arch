@@ -1,0 +1,24 @@
+# AI Arch'ı gerçek bir Arch paketi yapar: güncelleme "sudo pacman -Syu" ile gelir. Derlemek için: paket/yap.sh
+pkgname=ai-arch
+pkgver=${AI_ARCH_SURUM:-1.0}
+pkgrel=1
+pkgdesc="AI Arch: yapay zeka asistanı, skill'ler, açılış animasyonu ve masaüstü ayarları"
+arch=(any)
+url="https://github.com/mete9009/ai-arch"
+license=(MIT)
+depends=(python sudo curl)
+while read -r _p; do depends+=("$_p"); done < <(grep -vE '^[[:space:]]*(#|$)' "$AI_ARCH_KOK/ek-paketler.txt")
+install=ai-arch.install
+options=(!strip)
+
+package() {
+  local k="$AI_ARCH_KOK/airootfs" f
+  while read -r f; do
+    [[ -z "$f" || "$f" == \#* ]] && continue
+    install -d "$pkgdir/$(dirname "$f")"
+    cp -r "$k/$f" "$pkgdir/$f"
+  done < "$AI_ARCH_KOK/paket/dosyalar.txt"
+  chmod -R u=rwX,go=rX "$pkgdir"
+  chmod 755 "$pkgdir"/usr/local/bin/*
+  install -Dm644 "$AI_ARCH_KOK/LICENSE" "$pkgdir/usr/share/licenses/ai-arch/LICENSE"
+}

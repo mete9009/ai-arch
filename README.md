@@ -38,11 +38,15 @@ Bu proje Arch Linux ekibiyle bağlantılı değildir ve onlar tarafından destek
 
 ## Güncelleme
 
-USB'yi yeniden yazmak gerekmez. `ai` içinde `güncelle` ya da terminalde `guncelle` yaz. Bu komut yoksa (ilk sürümler):
+AI Arch bir pacman paketidir, güncellemesi her Arch'taki gibi:
+
+    sudo pacman -Syu
+
+Program kurmak `sudo pacman -S PROGRAM`, kaldırmak `sudo pacman -Rns PROGRAM`. Özel bir komut yoktur; AI da aynı komutları kullanır. Kendi skill'lerin (`~/skills`) ve dosyaların silinmez. Çekirdek USB'deki ISO'dan açıldığı için `linux` ve `nvidia` paketleri atlanır, yenisi yeni ISO ile gelir.
+
+iso-3 ve öncesinde bir kere şunu çalıştır, sonra yukarıdaki komut yeter:
 
     curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
-
-`kararli` dalı denemelerden geçen sürümdür. Kendi skill'lerin (`~/skills`) ve dosyaların silinmez; kalıcı modda güncelleme kalır.
 
 ## Kod, site ve VPN
 

@@ -3,11 +3,16 @@
 set -uo pipefail
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
 k=kullanici
+# Çekirdek USB'deki ISO'dan açılır; pacman'ın açılış dosyası üretme denemesi hep hata verir, kapat
+if grep -q cow_label= /proc/cmdline; then
+  mkdir -p /etc/pacman.d/hooks; ln -sf /dev/null /etc/pacman.d/hooks/90-mkinitcpio-install.hook
+fi
 systemctl daemon-reload 2>/dev/null
 systemctl enable -q nvidia-ekran.service
 pacman -Q bluez >/dev/null 2>&1 && systemctl enable -q --now bluetooth.service 2>/dev/null
 
 if command -v plymouthd >/dev/null; then
+  printf '[Daemon]\nTheme=ai-arch\nShowDelay=0\nDeviceTimeout=8\n' > /etc/plymouth/plymouthd.conf
   # Kapanışta animasyon yok: takılırsa sebebi görünsün
   systemctl mask -q plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service plymouth-kexec.service
   # Animasyondan önceki yazıları gizle (USB'nin açılış bölümündeki ayar dosyası)

@@ -24,6 +24,12 @@ rm -rf "$profil/airootfs/etc/ssh" "$profil/airootfs/etc/systemd/network" "$profi
 # Bizim dosyalar
 cp -r "$repo/airootfs/." "$profil/airootfs/"
 grep -vE '^[[:space:]]*(#|$)' "$repo/paketler.txt" | sort -u > "$profil/packages.x86_64"
+# Pakette olan dosyalar ISO'ya paketten gelsin: kurulan sistem "pacman -Syu" ile güncellensin
+paketdepo="${PAKETDEPO:-/tmp/ai-arch-depo}"
+[[ -n "${SADECE_PROFIL:-}" ]] || bash "$repo/paket/yap.sh" "$paketdepo" "${AI_ARCH_SURUM:?AI_ARCH_SURUM lazım}"
+while read -r f; do [[ -z "$f" || "$f" == \#* ]] || rm -rf "${profil:?}/airootfs/$f"; done < "$repo/paket/dosyalar.txt"
+rm -f "$profil/airootfs/usr/local/bin/guncelle"
+echo ai-arch >> "$profil/packages.x86_64"
 mkdir -p "$sys/multi-user.target.wants"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$sys/multi-user.target.wants/NetworkManager.service"
 ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$sys/dbus-org.freedesktop.nm-dispatcher.service"
@@ -52,6 +58,9 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 P
 
+printf '\n[ai-arch]\nSigLevel = Optional TrustAll\nServer = https://github.com/mete9009/ai-arch/releases/download/depo\n' >> "$profil/airootfs/etc/pacman.conf"
+printf '\n[ai-arch]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$paketdepo" >> "$profil/pacman.conf"
+
 cat >> "$profil/profiledef.sh" <<'P'
 iso_name="ai-arch"
 iso_label="AIARCH"
@@ -63,18 +72,6 @@ file_permissions+=(
   ["/etc/gshadow"]="0:0:400"
   ["/etc/sudoers.d"]="0:0:750"
   ["/etc/sudoers.d/kullanici"]="0:0:440"
-  ["/usr/local/bin/ai"]="0:0:755"
-  ["/usr/local/bin/kur"]="0:0:755"
-  ["/usr/local/bin/guncelle"]="0:0:755"
-  ["/usr/local/bin/vpn-kur"]="0:0:755"
-  ["/usr/local/bin/ai-ac"]="0:0:755"
-  ["/usr/local/bin/oturum-ac"]="0:0:755"
-  ["/usr/local/bin/ekran"]="0:0:755"
-  ["/usr/local/bin/gorunum"]="0:0:755"
-  ["/usr/local/bin/tablo"]="0:0:755"
-  ["/usr/local/bin/disk-yaz"]="0:0:755"
-  ["/usr/local/bin/ilk-sifre"]="0:0:755"
-  ["/usr/local/bin/kalici-kur"]="0:0:755"
 )
 P
 rm -f "$profil/airootfs/usr/local/bin/choose-mirror" "$profil/airootfs/usr/local/bin/Installation_guide"

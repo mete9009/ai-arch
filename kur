@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Eski ai-arch'a güncelleme komutunu getirir:
+# Eski ai-arch sürümünü pacman paketine geçirir (bir kere):
 #   curl -L https://github.com/mete9009/ai-arch/raw/kararli/kur | sudo bash
 {
   set -e
