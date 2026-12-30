@@ -2,6 +2,10 @@
 """Yerel yapay zeka ile bilgisayarı yöneten terminal asistanı.
 Her komut ekranda görünür. Silme ve disk işleri, izin ayarı ne olursa olsun onay ister."""
 import glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+try:
+    import readline  # ok tuşları, Delete ve önceki yazılanlar çalışsın
+except ImportError:
+    pass
 
 ADRES = os.environ.get("AI_ADRES", "http://127.0.0.1:11434")
 AYAR = os.environ.get("AI_AYAR", "/etc/ai/ayar.conf")
@@ -390,12 +394,19 @@ def tur(model, gecmis, soru="", komut_sart=False):
             gecmis.append({"role": "user", "content": uyari})
             continue
         if eylem != "komut" or not komut:
+            if soru and bozuk and bos_soz(metin, True, True):
+                print(f"\n{S}Bunu yapamadım: son komut hata verdi. Başka türlü anlatırsan bir daha deneyeyim.{N}")
+                gecmis[-1]["content"] = json.dumps({"eylem": "cevap", "metin": "Yapamadım, son komut hata verdi.", "komut": ""}, ensure_ascii=False)
+                return calisan
             print(f"\n{Y}{goster(metin) or '(boş cevap)'}{N}")
             if bozuk:
                 print(f"{S}(Dikkat: son komut hata vermişti, iş tamamlanmamış olabilir.){N}")
             return calisan
         if komut == onceki:
             sonuc = "Bu komut az önce çalıştı. Eldeki çıktıyla cevap ver."
+        elif re.search(r"(^|[;&|]\s*|sudo\s+)(nano|vim?|nvim|emacs|less|more|top|htop|mousepad)\b", komut) and "setsid" not in komut:
+            sonuc = "ÇALIŞTIRILMADI: bu program klavye ister, buradan kullanılamaz. Dosya yazacaksan: cat > DOSYA <<'SON' ... SON. Yapamıyorsan yapamadığını söyle."
+            bozuk = True
         elif re.search(r">\s*\S+\.(xlsx|docx|pdf)\b", komut):
             sonuc = "Bu dosya türüne echo ya da > ile yazılmaz, dosya bozulur. Excel için: tablo DOSYA.xlsx \"Başlık1;Başlık2\" \"satır;değer\""
         elif re.search(r"(?i)\b(your|my)[-_ ]?(server|domain|ip|user|pass\w*|email|token|api)|<[a-z_ -]*(ip|server|sunucu|kullanıcı|şifre|domain)[a-z_ -]*>|sunucu[-_]ip|\bx\.x\.x\.x\b", komut):
@@ -403,7 +414,8 @@ def tur(model, gecmis, soru="", komut_sart=False):
         elif soru and dosyaya_yazar(komut) and not dosya_istedi(soru):
             sonuc = "ÇALIŞTIRILMADI: kullanıcı dosyaya kaydetmeni istemedi. Aynı bilgiyi > kullanmadan ekrana getiren komutu yaz, sonra bilgiyi cevabında söyle."
         elif onayla(komut, metin):
-            sonuc = "KOMUT ÇIKTISI: " + calistir(komut)
+            canli = etkilesimli(komut)
+            sonuc = "KOMUT ÇIKTISI: " + (terminalde(canli) if canli else calistir(komut))
             bozuk = "çıkış kodu: 0\n" not in sonuc
             if bozuk and sonuc.endswith("çıkış kodu: 1\n") and re.search(r"\b(grep|pgrep|find|ss|lsof)\b", komut):
                 bozuk = False
@@ -546,7 +558,20 @@ def excel(model, gecmis, soru):
 son_proje = None      # (klasör, tür): "şunu değiştir" denince üzerinde çalışılan proje
 
 
+GENEL = set("python php kod kodu kodla script betik program programı programını uygulama uygulaması uygulamayı oyun oyunu oyununu bot proje projeyi web site sitesi siteyi sayfa sayfası dosya dosyası "
+            "bana bir biraz şu bu o onu bunu şunu ile için da de ta te mi ki ve hadi tamam tmm olur zmn zaman şimdi artık bi sen ben biz e lütfen bakalım güzel basit".split())
+
+
+def konu(k):
+    """Cümlede 'python, program, bana, yap' gibi genel sözler dışında kalan kelimeler: işin ne olduğu."""
+    return [x for x in re.findall(r"\w+", k) if len(x) > 2 and x not in GENEL
+            and not re.match(r"(yap|yaz|oluştur|hazırla|geliştir|kodla|tasarla|çalıştır|başlat|oyna|bilir|misin|mısın|musun|müsün|abilir|ebilir)", x)]
+
+
 def soru_mu(k):
+    # "sayı tahmin oyunu yapabilir misin" bir istektir; "kod yazabilir misin" ise sorudur
+    if re.search(r"\w+(ar|er|ır|ir|ur|ür|r) (mısın|misin|musun|müsün)\b", k) and not re.search(r"nedir|ne demek|nasıl|biliyor", k) and konu(k):
+        return None
     return re.search(r"(misin|mısın|musun|müsün|biliyor|bilir mi|nedir|ne demek|nasıl)\b", k)
 
 
@@ -560,6 +585,79 @@ def kod_iste(soru):
 def duzelt_iste(soru):
     return son_proje and not soru_mu(kucuk(soru)) and re.search(r"ekle|değiştir|düzelt|kaldır|olsun|çalışmıyor|hata ver", kucuk(soru)) \
         and re.search(r"kod|proje|program|oyun|site|sayfa|onu|bunu|renk|başlık|buton|hata|telefon|adres", kucuk(soru))
+
+
+def baslat_bul(klasor):
+    """Projenin çalıştırılacak dosyası: (dosya adı, içeriği)."""
+    adlar = sorted(a for a in os.listdir(klasor) if a.endswith((".py", ".php", ".html")))
+    metin = {}
+    for a in adlar:
+        with open(f"{klasor}/{a}", encoding="utf-8", errors="replace") as f:
+            metin[a] = f.read()
+    ad = next((a for a in ("main.py", "index.php", "index.html") if a in metin), None) or next((a for a in adlar if "__main__" in metin[a]), None) or (adlar[0] if adlar else "")
+    return ad, metin.get(ad, "")
+
+
+def calistir_iste(soru):
+    """'çalıştır, oynayalım' gibi, programın adını vermeyen ya da projenin adını veren istekler."""
+    k = kucuk(soru)
+    if not re.search(r"\bçalıştır(?!ma)|\boyna(?!ma)|\bbaşlat(?!ma)", k) or soru_mu(k) or len(k.split()) > 9:
+        return False
+    try:
+        adlar = " ".join(os.listdir(PROJELER))
+    except OSError:
+        adlar = ""
+    return all(dosya_adi(x) in adlar for x in konu(k))
+
+
+def projeyi_calistir():
+    global son_proje
+    if not son_proje:
+        hepsi = [p for p in glob.glob(PROJELER + "/*") if os.path.isdir(p) and baslat_bul(p)[0]]
+        if not hepsi:
+            print(f"{S}Daha yazdığım bir program yok. Ne yazayım? Örnek: sayı tahmin oyunu yap{N}")
+            return "Çalıştırılacak proje yok."
+        klasor = max(hepsi, key=os.path.getmtime)
+        son_proje = (klasor, "site" if os.path.exists(klasor + "/icerik.json") else "kod")
+    klasor = son_proje[0]
+    ad, metin = baslat_bul(klasor)
+    if not ad:
+        print(f"{S}{klasor} içinde çalıştırılacak dosya bulamadım.{N}")
+        return "Çalıştırılacak dosya yok."
+    if not ad.endswith(".py"):
+        web_ac(klasor, ad)
+        return f"{klasor}/{ad} açıldı."
+    risk = tehlike(metin)
+    if risk and not onayla_proje(f"python {ad}", risk):
+        return "Kullanıcı çalıştırmak istemedi."
+    print(f"{G}{klasor}/{ad} açılıyor. Çıkmak için Ctrl+C.{N}\n")
+    return terminalde([sys.executable, ad], klasor)
+
+
+def terminalde(komut, klasor=None):
+    """Kullanıcıyla konuşan programı ekrana bağlı çalıştırır."""
+    try:
+        kod_ = subprocess.run(komut, cwd=klasor or EV).returncode
+    except KeyboardInterrupt:
+        kod_ = 0
+    if kod_ not in (0, 130, -2):
+        print(f"\n{S}Program hata verdi. 'hatayı düzelt' yaz, bakayım.{N}")
+        return f"Program hata ile kapandı (çıkış kodu: {kod_})."
+    print(f"\n{G}Program kapandı.{N}")
+    return "çıkış kodu: 0\nProgram kullanıcıyla ekranda çalıştı ve kapandı."
+
+
+def etkilesimli(komut):
+    """Klavye bekleyen python programını tanır; komut çıktısı toplanırken böyle bir program takılır."""
+    m = re.fullmatch(r"\s*(?:cd (\S+) && )?python3? (\S+\.py)\s*", komut)
+    if not m:
+        return None
+    yol = os.path.join(os.path.expanduser(m[1] or EV), os.path.expanduser(m[2]))
+    try:
+        with open(yol, encoding="utf-8", errors="replace") as f:
+            return [sys.executable, yol] if re.search(r"\binput\(|curses", f.read()) else None
+    except OSError:
+        return None
 
 
 def yeni_klasor(ad):
@@ -1028,6 +1126,9 @@ def isle(model, gecmis, soru):
     if site_iste(soru):
         kaydet(gecmis, soru, site(model, gecmis, soru))
         return
+    if calistir_iste(soru):
+        kaydet(gecmis, soru, projeyi_calistir())
+        return
     if duzelt_iste(soru):
         kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model if son_proje[1] == "site" else kod_modeli(model), gecmis, soru, son_proje[0]))
         return
@@ -1073,7 +1174,8 @@ def main():
     gecmis = [{"role": "system", "content": sistem()}]
     while True:
         try:
-            soru = input("\n> ").strip()
+            print()
+            soru = re.sub(r"\x1b\[[0-9;]*[~A-Za-z]|\^\[\[[0-9;]*[~A-Za-z]|[\x00-\x1f]", "", input("> ")).strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return

@@ -35,6 +35,24 @@ def dene(cevaplar, girdi, izin="sor"):
     assert p.returncode == 0 and "Traceback" not in p.stderr, p.stderr
     return p.stdout
 
+def dene_tty(cevaplar, adimlar):
+    """Gerçek uçbirimdeki gibi: beklenen yazı görününce tuşlara basar."""
+    import pty, select, time
+    json.dump({"izin": "otomatik"}, open(EV + "/.config/ai-arch/ayar.json", "w"))
+    H.cevaplar = cevaplar + [cevap("cevap", "bitti")] * 4; gelen.clear()
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ.update(AI_ADRES=f"http://127.0.0.1:{s.server_port}", TERM="xterm", LC_ALL="C.UTF-8")
+        os.execv(sys.executable, [sys.executable, AI])
+    hepsi, yer, son_an = "", 0, time.time() + 60
+    while time.time() < son_an:
+        if select.select([fd], [], [], .3)[0]:
+            try: hepsi += os.read(fd, 65536).decode(errors="replace").replace("\r\n", "\n")
+            except OSError: break
+        elif adimlar and adimlar[0][0] in hepsi[yer:]:
+            yer = len(hepsi); os.write(fd, adimlar.pop(0)[1].encode())
+    os.waitpid(pid, 0); assert not adimlar, (adimlar, hepsi); return hepsi
+
 son = lambda: gelen[-1]["messages"][-1]["content"]
 f = EV + "/x"
 yap = lambda: open(f, "w").close()
@@ -62,7 +80,7 @@ tbl = ham({"dosya": "Yemek Listesi.xlsx", "basliklar": ["Gün", "Yemek", "Fiyat"
 o = dene([tbl], "yemek listesi için excel yap\nçık\n", "otomatik"); import openpyxl
 v = [[c.value for c in r] for r in openpyxl.load_workbook(EV + "/yemek-listesi.xlsx").active]; assert v[1] == ["Salı", "pilav '$(touch x)'", 40] and v[2][0] == "Cuma", v
 o = dene([ham({"dosya": "x", "basliklar": [], "satirlar": []})], "excel yap\nçık\n", "otomatik"); assert "hangi sütunlar" in o
-o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "tamamlanmamış olabilir" in o
+o = dene([cagri("exit 3")], "a\nçık\n", "otomatik"); assert "yapamadım" in o and "bitti" not in o
 o = dene([], "nasılsın\nçık\n"); assert "[skill" not in o
 # skill yazma: onaysız kaydetmez, onaylayınca kaydeder ve kullanır
 yeni = ham({"ad": "Kahve Saati", "aciklama": "Kahve\nhatırlatır", "anahtar": ["kahve", "mola"], "adimlar": ["1. echo kahve", "Söyle"]})
@@ -88,10 +106,17 @@ sahte = cevap("cevap", "Yazıcının adresi 192.168.1.55")
 o = dene([sahte, sahte, sahte], "yazıcı nerede\nçık\n", "otomatik"); assert "1.55" not in o and "uydurmak da istemem" in o and "okumadın" in gelen[1]["messages"][-1]["content"]
 o = dene([cagri("echo 192.168.1.55"), sahte], "yazıcı nerede\nçık\n", "otomatik"); assert "adresi 192.168.1.55" in o
 o = dene([cevap("cevap", "Seri numaran AB12"), cagri("echo CD34"), cevap("cevap", "Seri numaran CD34")], "seri numaram kaç\nçık\n", "otomatik"); assert "AB12" not in o and "CD34" in o
+def proje(kod_, ad="a.py"): return {"role": "assistant", "content": f"PROJE: Dene Me\nDOSYA: ../{ad}\n```python\n{kod_}\n```\nAÇIKLAMA: tamam"}
+# fotoğraftaki konuşma: "yapabilir misin" istektir, "çalıştır oynayalım" programı ekranda açar
+oyun = proje("ad = input('sayı? ')\nprint('tahminin', ad)", "main.py")
+o = dene_tty([oyun], [("\n> ", "python da sayı tahmin uygulamaxı yapabilir misin\x1b[3~" + "\x1b[D" * 18 + "\x1b[D\x7f" + "s" + "\r"), ("[e/h] ", "h\r"), ("\n> ", "e çalıştır o zmn oynayalım\r"), ("sayı? ", "42\r"), ("\n> ", "çık\r")])
+assert "tahminin 42" in o and "Program kapandı" in o and len(gelen) == 1 and "Traceback" not in o, o
+o = dene_tty([], [("\n> ", "hadi oyunu başlat\r"), ("sayı? ", "7\r"), ("\n> ", "çık\r")]); assert "tahminin 7" in o and not gelen, o
+o = dene([cagri("nano ~/x.py"), cevap("cevap", "Uygulama yazıldı."), cevap("cevap", "Uygulama yazıldı."), cevap("cevap", "Uygulama yazıldı.")], "şunu hallet\nçık\n", "otomatik"); assert "yazıldı" not in o and "yapamadım" in o, o
+__import__("shutil").rmtree(EV + "/projeler")
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
 # kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
-def proje(kod_, ad="a.py"): return {"role": "assistant", "content": f"PROJE: Dene Me\nDOSYA: ../{ad}\n```python\n{kod_}\n```\nAÇIKLAMA: tamam"}
 o = dene([proje("print(1/0)"), proje("prin t"), proje("print(’sonuç’, 6*7)")], "python ile hesap yazan program yaz\nçık\n", "otomatik")
 assert "sonuç 42" in o and "ZeroDivisionError" in o and "6*7" in open(EV + "/projeler/dene-me/a.py").read() and "ZeroDivisionError" in gelen[1]["messages"][-1]["content"], o
 o = dene([proje("import os; os.remove('/yok')")], "python script yaz\nhayır\nçık\n", "otomatik"); assert "DİKKAT" in o and "FileNotFound" not in o
@@ -122,7 +147,7 @@ for q, bek in {"maç adresimi yaz": "ag", "ip dresini yaz kaydetme": "ag", "dns 
     r = ai.skill_bul(q); assert (r and r["ad"]) == bek, (q, r and r["ad"])
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q
-for k, v_ in {"python ile oyun yaz": 1, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k
+for k, v_ in {"python ile oyun yaz": 1, "python da sayı tahmin uygulaması yapabilir misin": 1, "hesap makinesi programı yazar mısın": 1, "python kodu yazabiliyor musun": 0, "bana program yazabilir misin": 0, "python nasıl yazılır": 0, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k
 for k in ["kur vlc", "sudo pacman -Syu --noconfirm", "free -h", "df -h", "nmcli dev wifi list", "ls 2>/dev/null", "setsid -f firefox"]: assert not ai.tehlike(k), k
 v = ai.video_iste
 assert v("https://youtu.be/abc?t=5 izle, not al") == "https://youtu.be/abc?t=5" and v("şunu izle: https://site.com/v.mp4.") == "https://site.com/v.mp4"
