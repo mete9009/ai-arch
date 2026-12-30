@@ -5,9 +5,9 @@ anahtar: ram, bellek, belleğ, boş alan, boş yer, diskte, disk alan, depolama,
 komut: evet
 ---
 İsteğe uyan TEK satırı seç:
-- RAM: free -h | grep Mem   (2. sütun toplam, son sütun kullanılabilir)
+- RAM: free -h | awk '/Mem/{print "toplam " $2 ", kullanılabilir " $NF}'   (Gi = GB)
 - En çok bellek ya da işlemci kullananlar: ps -eo comm,%mem,%cpu --sort=-%mem | head -6
-- Boş disk alanı: df -h ~ | tail -1   (2. toplam, 3. dolu, 4. boş)
+- Boş disk alanı: echo "$(df -h ~ --output=avail | tail -1) boş, $(df -h ~ --output=used | tail -1) dolu, toplam $(df -h ~ --output=size | tail -1)"   (G = GB)
 - İşlemci: lscpu | grep 'Model name'; nproc
 - Ekran kartı: lspci | grep -Ei 'vga|3d'; nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv
 - Pil: grep . /sys/class/power_supply/BAT*/{capacity,status}

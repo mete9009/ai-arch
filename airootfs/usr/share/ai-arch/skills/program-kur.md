@@ -7,3 +7,5 @@ anahtar: kur, yükle, program indir
 2. Kur: kur PAKETADI
 3. Sık istenenler: vlc, gimp, obs-studio, code, chromium, telegram-desktop, htop, blender, audacity, qbittorrent
 4. Pencereli programsa kurduktan sonra aç: setsid -f PROGRAM
+
+Kurduktan sonra programı kendiliğinden açma, kurulduğunu söyle.
