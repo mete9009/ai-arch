@@ -100,3 +100,5 @@ bluez
 bluez-utils
 blueman
 brightnessctl
+# Pencereli Python programları (tkinter)
+tk

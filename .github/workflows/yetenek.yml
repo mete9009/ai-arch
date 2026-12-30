@@ -29,7 +29,9 @@ jobs:
             for p in php wg qrencode ssh ai vpn-kur guncelle; do command -v $p; done
             test -s ~/skills/benim.md; test -s /usr/share/ai-arch/ses.bin; test -f /usr/share/ai-arch/site/index.php; test -f /usr/share/ai-arch/skills/kod.md
             php -r "new PDO(\"sqlite::memory:\");"
-            AI_ARCH_ADRES=file:///s/a.tgz guncelle'
+            AI_ARCH_ADRES=file:///s/a.tgz guncelle
+            python -c "import tkinter"; pacman -Rdd --noconfirm tk >/dev/null; pacman -S --noconfirm xorg-server-xvfb xorg-xauth >/dev/null 2>&1; pacman -Rdd --noconfirm tk >/dev/null 2>&1 || true
+            PYTHONDONTWRITEBYTECODE=1 python /r/test/kutuphane.py'
   model:
     runs-on: ubuntu-latest
     timeout-minutes: 90

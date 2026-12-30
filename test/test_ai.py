@@ -121,6 +121,21 @@ n = len(os.listdir(EV + "/projeler"))
 o = dene([ev_], "vlc kurar mısın\nsaat kaç\nçık\n", "otomatik"); assert "Yapayım mı?" in o and yok()
 o = dene([ev_, cagri("echo kuruldu-vlc")], "vlc kurar mısın\nevet\nçık\n", "otomatik"); assert "kuruldu-vlc" in o and "vlc kur" in gelen[1]["messages"][-1]["content"], o
 o = dene([ham({"metin": "Hayır, bunu yapamam."})], "çayımı demler misin\nçık\n", "otomatik"); assert "yapamam" in o and "Yapayım" not in o
+o = dene_tty([ev_, oyun], [("\n> ", "pythonda sayı bilmece uygulaması yapabilir misin\r"), ("Yapayım mı?", "olur sonra aç oynayalım\r"), ("sayı? ", "9\r"), ("\n> ", "çık\r")])
+assert "tahminin 9" in o and "çalıştırayım mı" not in o and "oynayalım" not in gelen[1]["messages"][-1]["content"], o
+# eksik kütüphane: depodan kurar, sonra devam eder; zaten varsa hiç sormaz; ekranda çöken programı düzeltir
+SB = EV + "/sahte"; os.makedirs(SB, exist_ok=True); lib = EV + "/lib"; os.makedirs(lib, exist_ok=True)
+for ad_, ic in {"pacman": "#!/bin/sh\n[ \"$1\" = -Si ] && [ \"$2\" = python-zurna ]", "kur": f"#!/bin/sh\necho KURULDU $*; echo 'ses=5' > {lib}/zurna.py", "sudo": "#!/bin/sh\nexit 0"}.items():
+    open(f"{SB}/{ad_}", "w").write(ic + "\n"); os.chmod(f"{SB}/{ad_}", 0o755)
+eski_yol = os.environ["PATH"]; os.environ["PATH"] = SB + ":" + eski_yol; os.environ["PYTHONPATH"] = lib
+z = proje("import zurna\nprint('zurna', zurna.ses)", "main.py")
+o = dene([z], "python zurna programı yaz\nçık\n", "otomatik"); assert "KURULDU python-zurna" in o and "zurna 5" in o and "devam ediyorum" in o, o
+o = dene([z], "python zurna programı yaz\nçık\n", "otomatik"); assert "KURULDU" not in o and "zurna 5" in o, o
+o = dene([proje("import uydurmalib", "main.py"), proje("print('onsuz')", "main.py")], "python davul programı yaz\nh\nçık\n", "otomatik"); assert "PyPI" in o and "onsuz" in o and "kurulamadı" in gelen[1]["messages"][-1]["content"], o
+os.environ["PATH"] = eski_yol; del os.environ["PYTHONPATH"]
+bozuk_ = proje("ad = input('sayı? ')\nprint(1/0)", "main.py")
+o = dene_tty([bozuk_, oyun], [("\n> ", "python zar oyunu yap\r"), ("[e/h] ", "e\r"), ("sayı? ", "1\r"), ("sayı? ", "3\r"), ("\n> ", "çık\r")]); assert "düzeltiyorum" in o and "tahminin 3" in o and "ZeroDivisionError" in gelen[1]["messages"][-1]["content"], o
+n = len(os.listdir(EV + "/projeler"))
 o = dene([], "python ile program yaz\nçık\n", "otomatik"); assert "konusu ne olsun" in o and not gelen and yok()
 o = dene([ev_, proje("print('skor')")], "sayı oyunu yapabilir misin\nevet skor da tutsun\nçık\n", "otomatik"); assert "skor da tutsun" in gelen[1]["messages"][-1]["content"], o
 o = dene([cagri("nano ~/x.py"), cevap("cevap", "Uygulama yazıldı."), cevap("cevap", "Uygulama yazıldı."), cevap("cevap", "Uygulama yazıldı.")], "şunu hallet\nçık\n", "otomatik"); assert "yazıldı" not in o and "yapamadım" in o, o
@@ -156,6 +171,7 @@ for q, bek in {"maç adresimi yaz": "ag", "ip dresini yaz kaydetme": "ag", "dns 
     "8000 portunu kim kullanıyor": "ag", "seri numaram kaç": "sistem", "bilgisayarımın modeli ne": "sistem", "wifi ye bağlan": "wifi", "vlc kur": "program-kur", "selam nasılsın": None, "canım sıkkın": None, "excel yap": "excel", "indirilenler klasöründe ne var": "dosya",
     "liste.txt nin adını a.txt yap": "dosya"}.items():
     r = ai.skill_bul(q); assert (r and r["ad"]) == bek, (q, r and r["ad"])
+assert ai.duzelt("pip install requests PIL") == "kur python-requests python-pillow"
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q
 for k, v_ in {"python ile oyun yaz": 1, "python da sayı tahmin uygulaması yapabilir misin": 0, "hesap makinesi programı yaz": 1, "python kodu yazabiliyor musun": 0, "bana program yazabilir misin": 0, "python nasıl yazılır": 0, "vlc programını kur": 0, "python nedir": 0, "bana bir bot yaz": 1, "kod yazabilir misin": 0}.items(): assert bool(ai.kod_iste(k)) == bool(v_), k

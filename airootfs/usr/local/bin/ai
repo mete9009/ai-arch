@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Yerel yapay zeka ile bilgisayarı yöneten terminal asistanı.
 Her komut ekranda görünür. Silme ve disk işleri, izin ayarı ne olursa olsun onay ister."""
-import glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import ast, glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 try:
     import readline  # ok tuşları, Delete ve önceki yazılanlar çalışsın
 except ImportError:
@@ -308,6 +308,9 @@ def duzelt(komut):
     komut = komut.translate(str.maketrans("’‘“”", "''\"\""))
     if "--noconfirm" not in komut:
         komut = re.sub(r"\bpacman\s+(-(?:S(?![siq])|R|U)\w*)(?=\s+\S)(?=.*(&&|;|\|))", r"pacman --noconfirm \1", komut)
+    m = re.fullmatch(r"\s*(?:sudo\s+)?(?:python3? -m )?pip3?\s+install\s+((?:[\w-]+\s*)+)", komut)
+    if m:
+        return "kur " + " ".join(x if x.startswith("python-") else paket_adi(x) for x in m[1].split() if not x.startswith("-"))
     m = re.fullmatch(r"\s*(?:sudo\s+)?pacman\s+((?:-\S+\s+)*-S[yu]*(?:\s+-\S+)*)((?:\s+[a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*)+)((?:\s+-\S+)*)\s*", komut)
     return "kur" + m[2] if m else komut
 
@@ -415,7 +418,7 @@ def tur(model, gecmis, soru="", komut_sart=False):
             sonuc = "ÇALIŞTIRILMADI: kullanıcı dosyaya kaydetmeni istemedi. Aynı bilgiyi > kullanmadan ekrana getiren komutu yaz, sonra bilgiyi cevabında söyle."
         elif onayla(komut, metin):
             canli = etkilesimli(komut)
-            sonuc = "KOMUT ÇIKTISI: " + (terminalde(canli) if canli else calistir(komut))
+            sonuc = "KOMUT ÇIKTISI: " + ("\n".join(terminalde(canli)) if canli else calistir(komut))
             bozuk = "çıkış kodu: 0\n" not in sonuc
             if bozuk and sonuc.endswith("çıkış kodu: 1\n") and re.search(r"\b(grep|pgrep|find|ss|lsof)\b", komut):
                 bozuk = False
@@ -585,6 +588,7 @@ def duzelt_iste(soru):
 
 
 # Kural: "yapabilir misin, yazar mısın" SORUDUR: evet/hayır cevabı verilir, sonunda "Yapayım mı?" diye sorulur, onay gelmeden iş başlamaz.
+hemen_ac = False      # kullanıcı "yap, sonra aç" dediyse bitince sormadan açılır
 bekleyen = None       # (sorulan iş, konusu belli mi): onay ya da konu bekleniyor
 MISIN = r"\w*(?:r|yor)\s*m[ıiuü]s[ıiuü]n(?:[ıiuü]z)?\b"
 KOKLER = sorted("yap yaz kur aç kapat sil kaldır oluştur hazırla tasarla geliştir kodla indir çalıştır başlat değiştir ekle ayarla düzelt bul taşı kopyala çevir güncelle bağla kıs yükselt temizle listele özetle çıkar çiz durdur".split(), key=len, reverse=True)
@@ -642,6 +646,14 @@ def onay_isle(soru):
             return is_
         bekleyen = (is_, belli)
         return "konu"
+    global hemen_ac
+    # "olur sonra aç oynayalım": açma isteği programın içeriği değildir
+    acma = r"\b(ve|sonra|bitince|hemen|direkt|direk|birlikte|beraber|aç|açar|açarsın|oyna\w*|çalıştır\w*|başlat\w*|göster)\b"
+    hemen_ac = bool(re.search(r"\b(aç|oyna|çalıştır|başlat)", k))
+    kalan = re.sub(r"\s+", " ", re.sub(acma, " ", k)).strip(" ,.")
+    if hemen_ac and belli and not re.sub(r"\b(evet|e|olur|tamam|tmm|hadi|yap|ok|okey|tabi|aynen|bakalım|bi|onu|o|zmn|zaman)\b|\s", "", kalan):
+        return is_
+    k = kalan if hemen_ac and kalan else k
     ek = re.match(r"(?:evet|olur|tamam|tmm|hadi|yap)[ ,]+(.{3,})", k)
     if ek and not yetenek_sorusu(soru):
         return is_ + ": " + ek[1]
@@ -673,7 +685,7 @@ def calistir_iste(soru):
     return all(dosya_adi(x) in adlar for x in konu(k))
 
 
-def projeyi_calistir():
+def projeyi_calistir(model, gecmis):
     global son_proje
     if not son_proje:
         hepsi = [p for p in glob.glob(PROJELER + "/*") if os.path.isdir(p) and baslat_bul(p)[0]]
@@ -694,20 +706,108 @@ def projeyi_calistir():
     if risk and not onayla_proje(f"python {ad}", risk):
         return "Kullanıcı çalıştırmak istemedi."
     print(f"{G}{klasor}/{ad} açılıyor. Çıkmak için Ctrl+C.{N}\n")
-    return terminalde([sys.executable, ad], klasor)
+    kutuphane_kur(klasor)
+    ozet, hata = terminalde([python_yolu(), ad], klasor)
+    if hata and evet(f"{S}Program hata verdi. Düzelteyim mi? [e/h]{N} "):
+        return kod(kod_modeli(model), gecmis, f"Program şu hatayı verdi, düzelt:\n{hata}", klasor)
+    return ozet
 
 
 def terminalde(komut, klasor=None):
-    """Kullanıcıyla konuşan programı ekrana bağlı çalıştırır."""
+    """Kullanıcıyla konuşan programı ekrana bağlı çalıştırır. (özet, hata metni) döndürür; hata yoksa ikincisi boştur."""
+    parca = []
+    p = subprocess.Popen(komut, cwd=klasor or EV, stderr=subprocess.PIPE)
+
+    def aktar():
+        while True:
+            x = os.read(p.stderr.fileno(), 4096)
+            if not x:
+                return
+            parca.append(x)
+            sys.stderr.buffer.write(x)
+            sys.stderr.flush()
+    okur = threading.Thread(target=aktar, daemon=True)
+    okur.start()
     try:
-        kod_ = subprocess.run(komut, cwd=klasor or EV).returncode
+        kod_ = p.wait()
     except KeyboardInterrupt:
+        try:
+            p.wait(3)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            p.kill()
         kod_ = 0
-    if kod_ not in (0, 130, -2):
-        print(f"\n{S}Program hata verdi. 'hatayı düzelt' yaz, bakayım.{N}")
-        return f"Program hata ile kapandı (çıkış kodu: {kod_})."
+    okur.join(1)
+    yazi = b"".join(parca).decode(errors="replace").strip()
+    if kod_ not in (0, 130, -2) or "Exception in Tkinter callback" in yazi:
+        return f"Program hata verdi (çıkış kodu: {kod_}).", yazi[-2500:] or f"çıkış kodu: {kod_}"
     print(f"\n{G}Program kapandı.{N}")
-    return "çıkış kodu: 0\nProgram kullanıcıyla ekranda çalıştı ve kapandı."
+    return "çıkış kodu: 0\nProgram kullanıcıyla ekranda çalıştı ve kapandı.", ""
+
+
+# ---------------------------------------------------------------- kütüphaneler
+
+ORTAM = EV + "/.local/share/ai-arch/python"      # Arch deposunda olmayan kütüphaneler buraya kurulur, sisteme karışmaz
+PAKET = {"tkinter": "tk", "turtle": "tk", "PIL": "python-pillow", "cv2": "python-opencv", "bs4": "python-beautifulsoup4", "yaml": "python-yaml", "sklearn": "python-scikit-learn",
+         "gi": "python-gobject", "serial": "python-pyserial", "dotenv": "python-dotenv", "Crypto": "python-pycryptodome", "docx": "python-docx", "dateutil": "python-dateutil",
+         "flask_sqlalchemy": "python-flask-sqlalchemy", "PyQt5": "python-pyqt5", "PyQt6": "python-pyqt6", "telegram": "python-telegram-bot", "OpenSSL": "python-pyopenssl"}
+PIP = {"PIL": "pillow", "cv2": "opencv-python", "bs4": "beautifulsoup4", "yaml": "pyyaml", "sklearn": "scikit-learn", "serial": "pyserial", "dotenv": "python-dotenv", "Crypto": "pycryptodome",
+       "docx": "python-docx", "telegram": "python-telegram-bot", "speech_recognition": "SpeechRecognition"}
+
+
+def python_yolu():
+    return ORTAM + "/bin/python" if os.path.exists(ORTAM + "/bin/python") else sys.executable
+
+
+def paket_adi(modul):
+    return PAKET.get(modul) or "python-" + modul.lower().replace("_", "-")
+
+
+def eksik_kutuphaneler(klasor):
+    """Projedeki import'lardan bu bilgisayarda açılmayanlar."""
+    moduller, yerel = set(), {os.path.splitext(a)[0] for a in os.listdir(klasor)}
+    for a in os.listdir(klasor):
+        if a.endswith(".py"):
+            try:
+                with open(f"{klasor}/{a}", encoding="utf-8") as f:
+                    agac = ast.parse(f.read())
+            except (SyntaxError, ValueError, OSError):
+                continue
+            for d in ast.walk(agac):
+                if isinstance(d, ast.Import):
+                    moduller |= {x.name.split(".")[0] for x in d.names}
+                elif isinstance(d, ast.ImportFrom) and d.module and not d.level:
+                    moduller.add(d.module.split(".")[0])
+    bak = sorted(m for m in moduller - yerel if m in ("tkinter", "turtle") or m not in sys.stdlib_module_names)
+    if not bak:
+        return []
+    p = subprocess.run([python_yolu(), "-c", "import importlib,sys\nfor m in sys.argv[1:]:\n try: importlib.import_module(m)\n except ImportError: print('EKSIK', m)\n except Exception: pass", *bak],
+                       capture_output=True, text=True, cwd=EV, stdin=subprocess.DEVNULL)
+    return re.findall(r"^EKSIK (\S+)$", p.stdout, re.M)
+
+
+def kutuphane_kur(klasor):
+    """Eksik kütüphane varsa indirir, yoksa sessizce geçer. Kurulamayanları döndürür."""
+    eksik = eksik_kutuphaneler(klasor)
+    if not eksik:
+        return []
+    print(f"{M}Eksik kütüphane: {', '.join(eksik)}. İndiriyorum...{N}")
+    if not glob.glob("/var/lib/pacman/sync/*.db"):
+        subprocess.run(["sudo", "pacman", "-Sy"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    depo = sorted({paket_adi(m) for m in eksik if subprocess.run(["pacman", "-Si", paket_adi(m)], capture_output=True).returncode == 0})
+    if depo and onayla("kur " + " ".join(depo), "Kütüphane kuruyorum"):
+        calistir("kur " + " ".join(depo))
+    kalan = [m for m in eksik if paket_adi(m) not in depo]
+    if kalan:
+        adlar = [PIP.get(m, m) for m in kalan]
+        # PyPI'a herkes paket koyabilir ve model olmayan bir ad uydurabilir: bu yüzden burada hep sorulur
+        print(f"{S}Arch deposunda yok: {', '.join(adlar)}. PyPI'dan inebilir, orası denetimsiz bir yer.{N}")
+        if evet("PyPI'dan indireyim mi? [e/h] "):
+            if not os.path.exists(ORTAM + "/bin/python"):
+                subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", ORTAM], stdin=subprocess.DEVNULL)
+            subprocess.run([ORTAM + "/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "-q", *adlar], stdin=subprocess.DEVNULL)
+    kalan = eksik_kutuphaneler(klasor)
+    print(f"{S}Kurulamadı: {', '.join(kalan)}. İnternet bağlı mı?{N}" if kalan else f"{Y}Kütüphaneler hazır, devam ediyorum.{N}")
+    return kalan
 
 
 def etkilesimli(komut):
@@ -718,7 +818,7 @@ def etkilesimli(komut):
     yol = os.path.join(os.path.expanduser(m[1] or EV), os.path.expanduser(m[2]))
     try:
         with open(yol, encoding="utf-8", errors="replace") as f:
-            return [sys.executable, yol] if re.search(r"\binput\(|curses", f.read()) else None
+            return [python_yolu(), yol] if re.search(r"\binput\(|curses", f.read()) else None
     except OSError:
         return None
 
@@ -777,7 +877,8 @@ def kod_sor(model, mesaj, yazi):
 
 def kod(model, gecmis, soru, klasor=None):
     """Projeyi yazar, dener, hata çıkarsa hatayı modele gösterip en fazla üç kez düzelttirir."""
-    global son_proje
+    global son_proje, hemen_ac
+    hemen, hemen_ac, tanitildi, acildi, ozet = hemen_ac, False, False, False, ""
     eski = ""
     if klasor:
         for ad in sorted(os.listdir(klasor)):
@@ -786,7 +887,8 @@ def kod(model, gecmis, soru, klasor=None):
                     eski += f"\n### {ad}\n{f.read()[:9000]}"
     mesaj = [{"role": "system", "content":
         "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
-        "Python 3 kullan, sadece standart kütüphane; pencere gerekiyorsa tkinter. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
+        "Python 3 ve standart kütüphane kullan; pencere gerekiyorsa tkinter. Sadece iş gerçekten gerektiriyorsa yaygın bir kütüphane kullan (oyun grafiği pygame, resim PIL, "
+        "internet requests, tablo openpyxl, grafik matplotlib); eksikse sistem kurar, programın içinden pip ya da subprocess ile kurmaya çalışma. Web için PHP 8 kullan, ekrana yazılan her değeri htmlspecialchars ile "
         "geçir, veritabanı gerekirse sqlite: $db = new PDO('sqlite:' . __DIR__ . '/veri.db'); hemen ardından "
         "$db->exec('CREATE TABLE IF NOT EXISTS ...'), ayrı .sql dosyası yazma. Kullanıcıya görünen yazılar düzgün Türkçe olsun. Kod kısa ve okunur olsun, beklenen hataları (yanlış "
         "giriş, eksik dosya) yakala, eval ve exec kullanma. Kullanıcının ev klasörü için Python'da os.path.expanduser('~') kullan. Var olan proje verildiyse istenen değişikliği yap, gerisini koru ve değişen dosyaları TAM haliyle yaz. "
@@ -822,9 +924,24 @@ def kod(model, gecmis, soru, klasor=None):
         print(f"{G}{klasor}: {', '.join(adlar)}{N}")
         elle = re.search(r"\binput\(|tkinter|pygame|curses|serve_forever|while True", metin)
         risk = tehlike("\n".join(str(d["icerik"]) for d in m["dosyalar"]))
+        if not hata and baslat.endswith(".py"):
+            kalan = kutuphane_kur(klasor)
+            if kalan:
+                hata = f"{', '.join(kalan)} bu bilgisayarda yok ve kurulamadı. Onları kullanmadan, standart kütüphaneyle yaz" + ("; pencere yerine terminalde çalışsın." if "tkinter" in kalan else ".")
+        if not hata and baslat.endswith(".py") and elle:
+            if not tanitildi:
+                print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}\nSonra açmak için bana 'çalıştır' yazman yeter.")
+                tanitildi = True
+            if risk or not acildi and not hemen:
+                acildi = onayla_proje(f"python {baslat}", risk, True)
+            else:
+                acildi = True
+            if acildi:
+                print()
+                ozet, hata = terminalde([python_yolu(), baslat], klasor)
         if not hata and baslat.endswith(".py") and not elle:
             if onayla_proje(f"python {baslat}", risk):
-                sonuc = calistir(f"cd {shlex.quote(klasor)} && timeout 60 python {shlex.quote(baslat)}")
+                sonuc = calistir(f"cd {shlex.quote(klasor)} && timeout 60 {shlex.quote(python_yolu())} {shlex.quote(baslat)}")
                 hata = "" if "çıkış kodu: 0\n" in sonuc else sonuc
         if not hata and baslat.endswith(".php") and shutil.which("php") and onayla_proje(f"php {baslat}", risk):
             p = subprocess.run(["timeout", "20", "php", "-d", "display_errors=1", baslat], cwd=klasor, capture_output=True, text=True, stdin=subprocess.DEVNULL)
@@ -838,14 +955,11 @@ def kod(model, gecmis, soru, klasor=None):
     if hata:
         print(f"{S}Çalışır hale getiremedim. Dosyalar {klasor} içinde; hatayı bana 'şu hatayı düzelt: ...' diye yazabilirsin.{N}")
         return f"Proje {klasor} yazıldı ama hata veriyor: {hata[-300:]}"
-    print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}")
-    if baslat.endswith(".py"):
-        print(f"Çalıştırmak için: python {klasor}/{baslat}")
-        if elle and onayla_proje(f"python {baslat}", risk, True):
-            subprocess.run([sys.executable, baslat], cwd=klasor)
-    elif baslat:
+    if not tanitildi:
+        print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}")
+    if baslat and not baslat.endswith(".py"):
         web_ac(klasor, baslat)
-    return f"Proje yazıldı: {klasor} ({', '.join(adlar)}). {m['aciklama']}"
+    return f"Proje yazıldı: {klasor} ({', '.join(adlar)}). {m['aciklama']} {ozet}".strip()
 
 
 def onayla_proje(komut, risk, sor_=False):
@@ -1212,7 +1326,7 @@ def isle(model, gecmis, soru):
         kaydet(gecmis, soru, site(model, gecmis, soru))
         return
     if calistir_iste(soru):
-        kaydet(gecmis, soru, projeyi_calistir())
+        kaydet(gecmis, soru, projeyi_calistir(model, gecmis))
         return
     if duzelt_iste(soru):
         kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model if son_proje[1] == "site" else kod_modeli(model), gecmis, soru, son_proje[0]))
