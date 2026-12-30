@@ -425,6 +425,7 @@ def kisalt(gecmis):
 
 def sor(model, gecmis, kalip, yazi="düşünüyor", uzunluk=1200, baglam=8192):
     """Kalıba uygun cevap gelene kadar en fazla üç kez dener."""
+    yer_ac(model)
     for isi in (0.2, 0.5, 0.8):
         with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": kisalt(gecmis), "format": kalip, "stream": False,
                 "think": False, "options": {"temperature": isi, "num_predict": uzunluk, "num_ctx": baglam}}) as c:

@@ -59,3 +59,14 @@ iso-3 ve öncesinde bir kere şunu çalıştır, sonra yukarıdaki komut yeter:
 - Açılışta şövalye animasyonu, ardından grafik giriş ekranı gelir (kalıcı modda, şifre belirlendikten sonra).
 - Masaüstündeki **AI** simgesi yardımcıyı, **İkinci Ekran** simgesi bağlı monitörü açar. Terminalde: `ekran uzat`, `ekran ayna`, `ekran rapor`.
 - `ai` içinde `türkçe model` yazınca Türkçesi daha iyi olan Gemma 4 (sansürsüz, 9,6 GB) iner ve varsayılan olur.
+
+## Ona bir şey öğretmek
+
+`ai` penceresine yaz, kapatıp açsan da unutmaz. Hepsi `~/ogrendiklerim` klasöründe durur.
+
+- `öğren: fonksiyonlara her zaman Türkçe açıklama yaz` → bundan sonra uyar
+- `öğren ornek.py` → o kodu örnek alır
+- `ellerine sağlık` → son yazdığı programı örnek olarak saklar
+- `ne öğrendin`, `unut 1` → listeler, siler
+
+Kod yazarken daha büyük bir model kullanmak için: `kod modeli` (9 GB, ücretsiz; kalıcı mod ve 16 GB RAM ister, yavaş ama çok daha az yanılır).
