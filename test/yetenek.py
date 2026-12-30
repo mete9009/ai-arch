@@ -29,7 +29,9 @@ for soru, dogru in SORULAR:
     g = [{"role": "system", "content": ai.sistem()}]
     try:
         onceki = ai.kaydet; ai.kaydet = lambda gg, q, c: globals().update(sonuc=c)
-        globals()["sonuc"] = ""; ai.isle(model, g, soru); ai.kaydet = onceki; s = sonuc; ok = dogru(s)
+        globals()["sonuc"] = ""; ai.isle(model, g, soru)
+        if "misin" in soru: sorulan = sonuc; print("CEVAP:", sorulan); assert sorulan.endswith("Yapayım mı?") and "yazıldı" not in sorulan; ai.isle(model, g, "evet")
+        ai.kaydet = onceki; s = sonuc; ok = dogru(s)
     except Exception as h: print("HATA", repr(h)); ok = False
     puan += bool(ok); print(f"[{'DOĞRU' if ok else 'YANLIŞ'}] {time.time()-t:.0f} sn | {son['c'][-400:]}", flush=True)
 print(f"\n##### {model}: {puan}/{len(SORULAR)}")

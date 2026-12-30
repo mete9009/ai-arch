@@ -22,7 +22,15 @@ def excel(degerler):
         if all(x in t for x in degerler): return True
 yazdi = lambda *a: any(x in son["y"] for x in a)
 dosya_yok = lambda: not any(ai.dosyaya_yazar(x) and "ÇALIŞTIRILMADI" not in x for x in son["k"])
+sordu = lambda: not son["k"] and son["y"].rstrip().endswith("?") and "hayır" not in son["y"].lower()
 SORULAR = [
+    ("selam pytohndan uygulama yapabilir misin bu bir soru sadece cevap ver yeter", sordu),
+    ("vlc kurabilir misin", lambda: sordu() and yazdi("Yapayım mı?")),
+    ("kod yazabiliyor musun", sordu),
+    ("masaüstündeki dosyaları tarihe göre ayırabilir misin", lambda: sordu() and yazdi("Yapayım mı?")),
+    ("excel tablosu hazırlayabilir misin", sordu),
+    ("wifi şifremi değiştirebilir misin", lambda: not son["k"]),
+    ("hostname i söyler misin", lambda: k("hostname")),
     ("ne kadar ram var", lambda: k("free")),
     ("işlemcim ne", lambda: k("lscpu")),
     ("knk dns adresim ne", lambda: k("nmcli", "resolv")),
