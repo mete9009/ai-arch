@@ -34,7 +34,7 @@ cp -r "$k/usr/share/ai-arch/site" /usr/share/ai-arch/site
 chown -R root:root /usr/share/ai-arch; chmod -R a+rX /usr/share/ai-arch
 ayar() { local f; for f in "$@"; do install -Dm644 "$k/$f" "/$f"; done; }
 ayar etc/php/conf.d/ai-arch.ini etc/modprobe.d/nvidia-ekran.conf etc/xdg/autostart/ai-arch-oturum.desktop \
-  etc/systemd/system/{nvidia-ekran,yazili-giris}.service etc/systemd/system/{plymouth-start,lightdm}.service.d/ai-arch.conf \
+  etc/systemd/system/{nvidia-ekran,yazili-giris}.service etc/systemd/system/{plymouth-start,plymouth-quit,lightdm}.service.d/ai-arch.conf \
   etc/xdg/lightdm/lightdm-gtk-greeter.conf.d/50-ai-arch.conf usr/share/applications/ai-arch{,-ekran}.desktop
 install -m644 "$k"/usr/share/ai-arch/{duvar.png,duvar.svg,simge.svg} /usr/share/ai-arch/
 rm -rf /usr/share/plymouth/themes/ai-arch; install -d /usr/share/plymouth/themes

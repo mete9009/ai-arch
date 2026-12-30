@@ -26,6 +26,11 @@ mapfile -t bagli < <(xrandr --query | awk '$2=="connected"{print $1}')
 ana="$(xrandr --query | awk '$2=="connected" && $3=="primary"{print $1; exit}')"
 [[ -n "$ana" ]] || ana="$(printf '%s\n' "${bagli[@]}" | grep -m1 -E '^(eDP|LVDS)' || echo "${bagli[0]:-}")"
 if (( ${#bagli[@]} < 2 )); then
+  if (( $(cat /sys/class/drm/card*-*/status 2>/dev/null | grep -cx connected) > ${#bagli[@]} )); then
+    echo "Kablo tamam, bilgisayar monitörü görüyor ama ekran kartı görüntü vermedi."
+    echo "Bir kere yeniden başlat. Yine açılmazsa bu ekranın fotoğrafını at."
+    rapor; bitir 1 "$bekle"
+  fi
   echo "İkinci monitör görünmüyor. Kablo iki uçta da takılı mı, monitör açık ve doğru girişte (HDMI) mi?"
   echo "Araya çoklayıcı (KVM) koyduysan monitörü doğrudan laptopa takıp dene."
   rapor; bitir 1 "$bekle"

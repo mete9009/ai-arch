@@ -16,7 +16,7 @@ class Makine:
             if os.path.exists(f): os.remove(f)
         self.p = subprocess.Popen(["qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", "9G", "-machine", "q35",
             "-drive", f"if=none,id=u,file={USB},format=raw", "-device", "qemu-xhci", "-device", "usb-storage,drive=u,removable=on,bootindex=1",
-            "-drive", "if=none,id=ic,file=ic.img,format=raw", "-device", "ide-hd,drive=ic", "-device", "virtio-vga", "-display", "none", "-nic", "user,model=virtio",
+            "-drive", "if=none,id=ic,file=ic.img,format=raw", "-device", "ide-hd,drive=ic", "-device", "virtio-vga,max_outputs=2,id=ek", "-display", "none", "-nic", "user,model=virtio",
             "-monitor", "unix:mon,server=on,wait=off", "-serial", "unix:ser,server=on,wait=off"] + ek)
         time.sleep(2)
         self.m, self.s = (socket.socket(socket.AF_UNIX) for _ in "ab")
@@ -72,18 +72,19 @@ v.kabuk("systemctl is-enabled lightdm plymouth-poweroff nvidia-ekran; systemctl 
 v.kabuk("mkdir -p /mnt/e; mount /dev/sda2 /mnt/e || mount /dev/sdb2 /mnt/e; cat /mnt/e/loader/entries/0*.conf; ls /mnt/e/loader/entries; umount /mnt/e; modinfo nvidia_drm | grep -E 'alias|modeset'; grep -rs nvidia /usr/lib/modprobe.d /usr/lib/modules-load.d /usr/share/X11/xorg.conf.d | head")
 v.kapat()
 yaz("== 3. Menüden açılış: animasyon ve giriş ekranı, iki ekran kartı")
-v = Makine("animasyon", UEFI + ["-device", "virtio-gpu-pci,id=ek"])
+v = Makine("animasyon", UEFI)
 time.sleep(8); v.foto("03-menu"); v.tus("\n")
-for i in range(28): time.sleep(.6); v.foto(f"04-acilis-{i:02d}")
-time.sleep(25); v.foto("05-giris"); v.foto("05-giris-ek", "ek"); v.tus("1234\n"); time.sleep(45); v.foto("06-masaustu"); v.foto("06-masaustu-ek", "ek"); v.kapat()
+for i in range(28): time.sleep(.1); v.foto(f"04-acilis-{i:02d}")
+time.sleep(25); v.foto("05-giris"); v.foto("05-giris-ek", "ek 1"); v.tus("1234\n"); time.sleep(45); v.foto("06-masaustu"); v.foto("06-masaustu-ek", "ek 1"); v.kapat()
 yaz("== 4. Ayrıntılar")
-v = dogrudan("ayrinti", "cow_label=AIKALICI", ["-device", "virtio-gpu-pci,id=ek"])
+v = dogrudan("ayrinti", "cow_label=AIKALICI")
 v.foto("07-giris"); v.tus("1234\n"); time.sleep(40)
 v.kabuk("systemctl --failed --no-pager; journalctl -b -u lightdm -u plymouth-start -u plymouth-quit --no-pager | tail -30; systemd-analyze")
 U = "runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+v.kabuk("echo on > /sys/class/drm/card0-Virtual-2/status || echo on > /sys/class/drm/card1-Virtual-2/status; udevadm trigger -c change -s drm; sleep 6; ls /sys/class/drm"); v.foto("07b-takinca-ek", "ek 1")
 v.kabuk(f"cat /home/kullanici/.config/ai-arch/ekran.log; {U} xrandr; {U} xrandr --listproviders; {U} ekran rapor; {U} xfconf-query -c displays -lv")
 v.kabuk(f"pkill -f title=AI; sleep 2; {U} gio info /home/kullanici/*/ai-arch.desktop | grep -i -E 'checksum|name'; {U} setsid -f ai-ac"); time.sleep(12); v.foto("08-ai-yeniden")
-v.kabuk(f"{U} ekran ayna"); time.sleep(3); v.foto("09-ayna"); v.foto("09-ayna-ek", "ek"); v.kabuk(f"{U} ekran uzat"); time.sleep(3); v.foto("10-uzat-ek", "ek")
+v.kabuk(f"{U} ekran ayna"); time.sleep(3); v.foto("09-ayna"); v.foto("09-ayna-ek", "ek 1"); v.kabuk(f"{U} ekran uzat"); time.sleep(3); v.foto("10-uzat-ek", "ek 1")
 yaz("-- giriş ekranı bozulursa yazılı girişe dönüyor mu")
 v.kabuk("chmod -x /usr/bin/lightdm; systemctl restart lightdm; sleep 25; systemctl is-active lightdm getty@tty1; fgconsole; chmod +x /usr/bin/lightdm"); v.foto("11-yedek-giris")
 v.kapat(); yaz("== bitti")

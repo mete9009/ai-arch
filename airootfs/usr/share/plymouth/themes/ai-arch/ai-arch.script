@@ -14,7 +14,7 @@ y = Image("yazi.png");
 yazi_resim = y.Scale(y.GetWidth() * oran, y.GetHeight() * oran);
 yazi = Sprite(yazi_resim);
 yazi.SetPosition(Window.GetX() + (en - yazi_resim.GetWidth()) / 2, Window.GetY() + boy * 0.80, 1);
-sayac = 0;
+sayac = 15;  # kılıç hemen kalkmaya başlasın
 fun yenile() {
   sayac++;
   sovalye.SetImage(kareler[Math.Int(sayac / 2.2) % KARE]);
