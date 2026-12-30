@@ -799,7 +799,7 @@ def terminalde(komut, klasor=None):
     if kod_ not in (0, 130, -2) or "Exception in Tkinter callback" in yazi:
         return f"Program hata verdi (çıkış kodu: {kod_}).", yazi[-2500:] or f"çıkış kodu: {kod_}"
     if iz and not durduruldu and not os.path.exists(iz):
-        if "tkinter" in metin:
+        if re.search(r"\btkinter\b", metin):
             return "Program pencere açmadan kapandı.", ("Program hata vermedi ama HİÇBİR PENCERE AÇMADAN hemen kapandı, kullanıcı hiçbir şey görmedi. "
                     "Pencereyi oluştur, en sonda pencere.mainloop() çağır; main() gibi bir fonksiyon varsa gerçekten çağrıldığından emin ol.")
         if "input(" in metin:
@@ -1006,6 +1006,7 @@ def kod(model, gecmis, soru, klasor=None):
         "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: main.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
         "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
+    hatirlatildi = False
     if re.search(r"kutu|message ?box|mesaj|uyarı|buton|düğme|seçenek", kucuk(soru)) and ("tkinter" in eski or not klasor):
         mesaj[0]["content"] += KUTU_TARIFI
     for deneme in range(4):
@@ -1041,6 +1042,17 @@ def kod(model, gecmis, soru, klasor=None):
             kalan = kutuphane_kur(klasor)
             if kalan:
                 hata = f"{', '.join(kalan)} bu bilgisayarda yok ve kurulamadı. Onları kullanmadan, standart kütüphaneyle yaz" + ("; pencere yerine terminalde çalışsın." if "tkinter" in kalan else ".")
+        # Kullanıcının tırnak içinde verdiği yazılar programda aynen geçmeli
+        if not hata and not hatirlatildi and "şu hatayı verdi" not in soru and "şu sorunu söyledi" not in soru:
+            hepsi = "\n".join(str(d["icerik"]) for d in m["dosyalar"])
+            yok = [x for x in dict.fromkeys(re.findall(r"[\"“]([^\"“”\n]{2,40})[\"”]", soru)) if kucuk(x) not in kucuk(hepsi)]
+            if yok:
+                hatirlatildi = True
+                print(f"{S}İstediğin şu yazıları koymamışım, ekliyorum:{N} {goster(', '.join(yok))}")
+                mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
+                                     {"role": "user", "content": "Program iyi ama kullanıcının tırnak içinde istediği şu yazılar kodda yok: " + ", ".join(f'"{x}"' for x in yok)
+                                      + ". Bunlar düğme yazısıysa messagebox yerine soru_kutusu fonksiyonunu koda ekleyip onunla göster. İsteği tekrar oku, çalışan kısımları koru, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
+                continue
         if not hata and baslat.endswith(".py") and elle:
             if not tanitildi:
                 print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}\nSonra açmak için bana 'çalıştır' yazman yeter.")
