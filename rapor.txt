@@ -1,0 +1,412 @@
+== 1. Kalıcı alan
+
+$ export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160
+!p\78!p\78tart=cc26e95cf6c840a0a8127f221188c581;user=root;hostname=aiarch;machineid=5996ee06e525495d97ad1f4586892f20;bootid=053b603415214b239c5d36ab5d360f45;pid=453;pidfdid=4150;comm=(sh);servicename=debug-shell.service;invocationid=5415dda9d293488db3d953d1c0a06984;type=service\
+export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIT''TI:$?
+sh-5.3# 
+sh-5.3# export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIIT''TI:$?
+BITTI:0
+
+$ echo EVET | kalici-kur
+sh-5.3# Kal��c�� alan ��u USB'nin bo�� k��sm��nda a����lacak:
+NAME  SIZE MODEL         TRAN
+sdb    24G QEMU HARDDISK usb
+The device contains 'iso9660' signature and it may remain on the device. It is recommended to wipe the device with wipefs(8) or sfdisk --wipe, in order to avoid possible collisions.
+
+Tamam. Yeniden ba��lat ve men��den 'AI Arch (kalici)' se��. Art��k ayarlar��n ve model silinmez.
+BITTI:0
+== 2. İlk kalıcı açılış ve güncelleme
+
+$ export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160
+!p\78!p\78tart=d6732af017824a7b816f6bd9e6d95e5e;user=root;hostname=aiarch;machineid=793294a48fcc48139f655b7533db3026;bootid=3b4bd90a3d3e49f888b0b1a022eae782;pid=475;pidfdid=208;comm=(sh);servicename=debug-shell.service;invocationid=a7331a1fa3a8442c9936bd32d2e0f804;type=service\
+export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIT''TI:$?
+sh-5.3# 
+sh-5.3# export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIIT''TI:$?
+BITTI:0
+[foto] 01-eski-masaustu
+
+$ curl -fsSL https://raw.githubusercontent.com/mete9009/ai-arch/c9a7d5e/airootfs/usr/local/bin/guncelle -o /tmp/g; AI_ARCH_ADRES=https://codeload.github.com/mete9009/ai-arch/tar.gz/c9a7d5e bash /tmp/g </dev/null 2>&1 | tail -4; ls /usr/local/bin
+sh-5.3# (11/11) Updating the desktop file MIME type cache...
+Açılış animasyonu haz��r.
+Giri�� ekran�� haz��r.
+G��ncellendi. Skill'ler: pdf-yap ses-ekran ekran-goruntusu program-kur kod wifi sistem site vpn excel yavaslik dosya dosya-bul ag 
+ai  ai-ac  disk-yaz  ekran  gorunum  guncelle  ilk-sifre  kalici-kur  kur  livecd-sound  oturum-ac  tablo  vpn-kur
+BITTI:0
+
+$ env LANG=tr_TR.UTF-8 AI_ARCH_ADRES=http://10.0.2.2:8099/yeni.tgz AI_ARCH_DEPO=http://10.0.2.2:8099/depo guncelle </dev/null 2>&1 | tail -30
+sh-5.3# extra indiriliyor ...
+ai-arch indiriliyor ...
+paket ba����ml��l��klar�� ����z��mleniyor...
+varsa paketler aras�� ��ak��şmalara bak��l��yor...
+
+Paketler (1) ai-arch-1.100-1
+
+Toplam ��ndirme Boyutu:  2,53 MiB
+Toplam Kurulum Boyutu:  2,65 MiB
+
+:: Kuruluma onay veriyor musunuz? [E/h] 
+:: Paketler al��n��yor...
+ai-arch-1.100-1-any indiriliyor ...
+anahtarl��k kontrol ediliyor...
+paket b��tünlüğü doğrulanıyor...
+paket dosyaları yükleniyor...
+dosya ��ak����malar�� denetleniyor...
+:: Paket de��i��iklikleri i��leniyor...
+ai-arch y��kleniyor...
+A����l���� animasyonu haz��r.
+Giri�� ekran�� haz��r.
+:: Ba��lant��l�� i��lemler listesi ��al������yor...
+(1/2) Arming ConditionNeedsUpdate...
+(2/2) Updating the desktop file MIME type cache...
+
+Tamam. Art��k kur ve guncelle komutlar�� yok, bildi��in Linux komutlar�� var:
+  sudo pacman -Syu          hepsini g��ncelle (AI dahil)
+  sudo pacman -S PROGRAM    program kur
+  sudo pacman -Rns PROGRAM  program kald��r
+AI penceresini kapat��p yeniden a��.
+BITTI:0
+
+$ pacman -Q ai-arch; pacman -Qkk ai-arch; ls /usr/local/bin; tail -8 /etc/pacman.conf; ls -l /etc/pacman.d/hooks; grep MODEL /etc/ai/ayar.conf
+sh-5.3# ai-arch 1.100-1
+ai-arch: 128 total files, 0 altered files
+ai  ai-ac  disk-yaz  ekran  gorunum  ilk-sifre	kalici-kur  livecd-sound  oturum-ac  tablo  vpn-kur
+Include = /etc/pacman.d/mirrorlist
+
+[extra]
+Include = /etc/pacman.d/mirrorlist
+
+[ai-arch]
+SigLevel = Optional TrustAll
+Server = http://10.0.2.2:8099/depo
+total 1
+lrwxrwxrwx 1 root root   9 Dec 30 21:51 90-mkinitcpio-install.hook -> /dev/null
+-rw-r--r-- 1 root root 228 Dec 29 14:18 zz-ai-arch.hook
+MODEL=huihui_ai/qwen3.5-abliterated:4b
+BITTI:0
+
+$ runuser -u kullanici -- env LANG=tr_TR.UTF-8 sudo -n true; echo; env LANG=tr_TR.UTF-8 pacman -Syu --noconfirm > /tmp/syu 2>&1; echo kod:$?; grep -iE 'hata|error|uyarı|warning' /tmp/syu | head -20; tail -25 /tmp/syu; pacman -Q ai-arch; df -h / | tail -1
+sh-5.3# 
+kod:0
+uyar��: linux-firmware: paket güncellemesi g��z ard�� ediliyor (20261224-1 => 20261224-2)
+dav1d g��ncelleniyor...
+ai-arch g��ncelleniyor...
+A����l���� animasyonu haz��r.
+Giriş ekran�� haz��r.
+AI Arch g��ncellendi. A����k AI penceresi varsa kapat��p yeniden a��.
+amd-ucode g��ncelleniyor...
+linux-firmware-whence g��ncelleniyor...
+linux-firmware-amd g��ncelleniyor...
+linux-firmware-amdgpu g��ncelleniyor...
+linux-firmware-atheros g��ncelleniyor...
+linux-firmware-broadcom g��ncelleniyor...
+linux-firmware-cirrus g��ncelleniyor...
+linux-firmware-intel g��ncelleniyor...
+linux-firmware-mediatek g��ncelleniyor...
+linux-firmware-nvidia g��ncelleniyor...
+linux-firmware-other güncelleniyor...
+linux-firmware-radeon g��ncelleniyor...
+linux-firmware-realtek g��ncelleniyor...
+linux-firmware-ti g��ncelleniyor...
+vim-runtime g��ncelleniyor...
+vim g��ncelleniyor...
+:: Ba��lant��l�� i��lemler listesi ��al������yor...
+(1/3) Arming ConditionNeedsUpdate...
+(2/3) Updating icon theme caches...
+(3/3) Updating the desktop file MIME type cache...
+ai-arch 1.101-1
+airootfs         19G  972M   18G   6% /
+BITTI:0
+[foto] 02-guncel-masaustu
+
+$ systemctl is-enabled lightdm plymouth-poweroff nvidia-ekran; systemctl get-default; cat /home/kullanici/.bash_profile; systemctl cat plymouth-start plymouth-quit plymouth-quit-wait lightdm | grep -v '^#'; ls -la /home/kullanici/*/ | head -40
+sh-5.3# enabled
+masked
+enabled
+graphical.target
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+if [[ -z $DISPLAY && $(tty) == /dev/tty1 ]] && ! systemctl is-active -q lightdm; then
+  ilk-sifre
+  exec startx
+fi
+[Unit]
+Description=Show Plymouth Boot Screen
+DefaultDependencies=no
+Wants=systemd-ask-password-plymouth.path systemd-vconsole-setup.service
+After=systemd-vconsole-setup.service systemd-udev-trigger.service systemd-udevd.service
+Before=systemd-ask-password-plymouth.service
+ConditionKernelCommandLine=!plymouth.enable=0
+ConditionVirtualization=!container
+IgnoreOnIsolate=true
+
+[Service]
+ExecStart=/usr/bin/plymouthd --mode=boot --pid-file=/run/plymouth/pid --attach-to-session
+ExecStartPost=-/usr/bin/plymouth show-splash
+Type=forking
+RemainAfterExit=yes
+KillMode=mixed
+SendSIGKILL=no
+
+[Service]
+ExecStart=
+ExecStart=/usr/bin/plymouthd --mode=boot --pid-file=/run/plymouth/pid --attach-to-session --kernel-command-line="quiet splash plymouth.ignore-serial-consoles"
+
+[Unit]
+Description=Terminate Plymouth Boot Screen
+After=rc-local.service plymouth-start.service systemd-user-sessions.service
+
+[Service]
+ExecStart=-/usr/bin/plymouth quit
+Type=oneshot
+RemainAfterExit=yes
+TimeoutSec=20
+
+[Service]
+ExecStart=
+ExecStart=-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do s=$$(ps -o etimes= -C plymouthd | head -1); [ "$${s:-9}" -ge 5 ] && break; sleep 0.5; done; plymouth quit'
+
+[Unit]
+Description=Hold until boot process finishes up
+After=rc-local.service plymouth-start.service systemd-user-sessions.service
+
+[Service]
+ExecStart=-/usr/bin/plymouth --wait
+Type=oneshot
+RemainAfterExit=yes
+TimeoutSec=0
+
+[Unit]
+Description=Light Display Manager
+Documentation=man:lightdm(1)
+Conflicts=getty@tty1.service
+After=getty@tty1.service systemd-user-sessions.service plymouth-quit.service acpid.service
+
+[Service]
+ExecStart=/usr/bin/lightdm
+Restart=always
+IgnoreSIGPIPE=no
+BusName=org.freedesktop.DisplayManager
+
+[Install]
+Alias=display-manager.service
+
+[Unit]
+OnFailure=yazili-giris.service
+total 20
+drwxr-xr-x 2 kullanici kullanici 4096 Dec 30 21:51 .
+drwxr-x--- 1 kullanici kullanici 4096 Dec 30 21:51 ..
+-rwxr-xr-x 1 kullanici kullanici  211 Dec 30 21:51 ai-arch-ekran.desktop
+-rwxr-xr-x 1 kullanici kullanici  161 Dec 30 21:51 ai-arch.desktop
+BITTI:0
+
+$ mkdir -p /mnt/e; mount /dev/sda2 /mnt/e || mount /dev/sdb2 /mnt/e; cat /mnt/e/loader/entries/0*.conf; ls /mnt/e/loader/entries; umount /mnt/e; modinfo nvidia_drm | grep -E 'alias|modeset'; grep -rs nvidia /usr/lib/modprobe.d /usr/lib/modules-load.d /usr/share/X11/xorg.conf.d | head
+sh-5.3# mount: /mnt/e: fsconfig() failed: /dev/sda2: Can't lookup blockdev.
+       dmesg(1) may have more information after failed mount system call.
+title    AI Arch (canli - ayarlar silinir)
+sort-key 01
+linux    /arch/boot/x86_64/vmlinuz-linux
+initrd   /arch/boot/x86_64/initramfs-linux.img
+options  archisobasedir=arch archisosearchuuid=2026-12-29-11-18-56-00  copytoram=n cow_spacesize=4G quiet loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0
+title    AI Arch (kalici)
+sort-key 02
+linux    /arch/boot/x86_64/vmlinuz-linux
+initrd   /arch/boot/x86_64/initramfs-linux.img
+options  archisobasedir=arch archisosearchuuid=2026-12-29-11-18-56-00  copytoram=n cow_label=AIKALICI quiet loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0
+title    Memtest86+
+sort-key 03
+efi      /boot/memtest86+/memtest86ia32.efi
+architecture IA32
+title    Memtest86+
+sort-key 03
+efi      /boot/memtest86+/memtest86x64.efi
+architecture x64
+01-archiso-linux.conf  02-aiarch-kalici.conf  03-archiso-memtest86+IA32.conf  03-archiso-memtest86+x64.conf
+alias:          pci:v000010DEd*sv*sd*bc06sc80i00*
+alias:          pci:v000010DEd*sv*sd*bc03sc02i00*
+alias:          pci:v000010DEd*sv*sd*bc03sc00i00*
+depends:        drm_display_helper,nvidia-modeset,drm_ttm_helper
+parm:           modeset:Enable atomic kernel modesetting (1 = enable (default), 0 = disable) (bool)
+/usr/lib/modprobe.d/nvidia-utils.conf:softdep nvidia post: nvidia-uvm nvidia-drm
+/usr/lib/modprobe.d/nvidia-utils.conf:options nvidia NVreg_TemporaryFilePath=/var/tmp
+/usr/share/X11/xorg.conf.d/10-nvidia-drm-outputclass.conf:    Identifier "nvidia"
+/usr/share/X11/xorg.conf.d/10-nvidia-drm-outputclass.conf:    MatchDriver "nvidia-drm"
+/usr/share/X11/xorg.conf.d/10-nvidia-drm-outputclass.conf:    Driver "nvidia"
+/usr/share/X11/xorg.conf.d/10-nvidia-drm-outputclass.conf:    ModulePath "/usr/lib/nvidia/xorg"
+BITTI:0
+== 3. Menüden açılış: animasyon ve giriş ekranı, iki ekran kartı
+[foto] 03-menu
+[foto] 04-acilis-00
+[foto] 04-acilis-01
+[foto] 04-acilis-02
+[foto] 04-acilis-03
+[foto] 04-acilis-04
+[foto] 04-acilis-05
+[foto] 04-acilis-06
+[foto] 04-acilis-07
+[foto] 04-acilis-08
+[foto] 04-acilis-09
+[foto] 04-acilis-10
+[foto] 04-acilis-11
+[foto] 04-acilis-12
+[foto] 04-acilis-13
+[foto] 04-acilis-14
+[foto] 04-acilis-15
+[foto] 04-acilis-16
+[foto] 04-acilis-17
+[foto] 04-acilis-18
+[foto] 04-acilis-19
+[foto] 04-acilis-20
+[foto] 04-acilis-21
+[foto] 04-acilis-22
+[foto] 04-acilis-23
+[foto] 04-acilis-24
+[foto] 04-acilis-25
+[foto] 04-acilis-26
+[foto] 04-acilis-27
+[foto] 05-giris
+[foto] 05-giris-ek
+[foto] 06-masaustu
+[foto] 06-masaustu-ek
+== 4. Ayrıntılar
+
+$ export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160
+!p\78!p\78tart=63d8d1bf7e474ecba07122a2b0fb44b6;user=root;hostname=aiarch;machineid=793294a48fcc48139f655b7533db3026;bootid=a886e815a4d846669e7b50c32fd9f050;pid=509;pidfdid=4249;comm=(sh);servicename=debug-shell.service;invocationid=462809ac8b6a4a02a264be4ee6137f9c;type=service\
+export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIT''TI:$?
+sh-5.3# 
+sh-5.3# export TERM=dumb PAGER=cat SYSTEMD_COLORS=0; stty -echo cols 160; echo BIIT''TI:$?
+BITTI:0
+[foto] 07-giris
+
+$ systemctl --failed --no-pager; journalctl -b -u lightdm -u plymouth-start -u plymouth-quit --no-pager | tail -30; systemd-analyze
+sh-5.3#   UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+Dec 30 21:56:46 aiarch systemd[1]: Starting Show Plymouth Boot Screen...
+Dec 30 21:56:47 aiarch systemd[1]: Started Show Plymouth Boot Screen.
+Dec 30 21:56:48 aiarch systemd[1]: Starting Terminate Plymouth Boot Screen...
+Dec 30 21:56:52 aiarch systemd[1]: Finished Terminate Plymouth Boot Screen.
+Dec 30 21:56:52 aiarch systemd[1]: Starting Light Display Manager...
+Dec 30 21:56:52 aiarch systemd[1]: Started Light Display Manager.
+Dec 30 21:56:52 aiarch lightdm[867]: Error getting user list from org.freedesktop.Accounts: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
+Dec 30 21:56:53 aiarch lightdm[1013]: Error getting user list from org.freedesktop.Accounts: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
+Dec 30 21:56:53 aiarch lightdm[1013]: pam_unix(lightdm-greeter:session): session opened for user lightdm(uid=962) by (uid=0)
+Dec 30 21:57:55 aiarch lightdm[1112]: Error getting user list from org.freedesktop.Accounts: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable
+Dec 30 21:57:55 aiarch lightdm[1112]: pam_unix(lightdm:session): session opened for user kullanici(uid=1000) by kullanici(uid=0)
+Startup finished in 3.965s (kernel) + 10.721s (userspace) = 14.686s 
+graphical.target reached after 10.605s in userspace.
+BITTI:0
+
+$ echo on > /sys/class/drm/card0-Virtual-2/status || echo on > /sys/class/drm/card1-Virtual-2/status; udevadm trigger -c change -s drm; sleep 6; ls /sys/class/drm
+sh-5.3# card0  card0-Virtual-1	card0-Virtual-2  renderD128  version
+BITTI:0
+[foto] 07b-takinca-ek
+
+$ cat /home/kullanici/.config/ai-arch/ekran.log; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus xrandr; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus xrandr --listproviders; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ekran rapor; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus xfconf-query -c displays -lv
+sh-5.3# İkinci monit��r g��r��nm��yor. Kablo iki u��ta da tak��l�� m��, monit��r a����k ve do��ru giri��te (HDMI) mi?
+Araya ��oklay��c�� (KVM) koyduysan monit��r�� do��rudan laptopa tak��p dene.
+--- Rapor (bunun foto��raf��n�� at) ---
+00:03.0 VGA compatible controller [0300]: Red Hat, Inc. Virtio 1.0 GPU [1af4:1050] (rev 01)
+card0-Virtual-1: connected virtio-pci
+card0-Virtual-2: disconnected virtio-pci
+Providers: number : 1
+Provider 0: id: 0x42 cap: 0x2, Sink Output crtcs: 2 outputs: 2 associated providers: 0 name:modesetting
+nvidia_drm modeset: y��kl�� de��il ya da okunamad��
+Screen 0: minimum 320 x 200, current 2304 x 800, maximum 8192 x 8192
+Virtual-1 connected 1280x800+0+0 (normal left inverted right x axis y axis) 325mm x 203mm
+   1280x800      74.99*+
+   5120x2160     50.00  
+   4096x2160     50.00  
+   3840x2160     60.00    50.00    59.94  
+   1920x1440     60.00  
+   2560x1080     50.00  
+   1856x1392     60.00  
+   1792x1344     60.00  
+   2048x1152     60.00  
+   1920x1200     59.88  
+   1920x1080     60.00    50.00    59.94  
+   1600x1200     60.00  
+   1680x1050     59.95  
+   1400x1050     59.98  
+   1280x1024     60.02  
+   1440x900      59.89  
+   1280x960      60.00  
+   1360x768      60.02  
+   1280x768      59.87  
+   1024x768      60.00  
+   800x600       60.32  
+   640x480       60.00    59.94  
+Virtual-2 connected 1024x768+1280+0 (normal left inverted right x axis y axis) 0mm x 0mm
+   1024x768      60.00*+
+   4096x2160     60.00    59.94  
+   2560x1600     59.99    59.97  
+   1920x1440     60.00  
+   1856x1392     60.00  
+   1792x1344     60.00  
+   2048x1152     60.00  
+   1920x1200     59.88    59.95  
+   1920x1080     60.00  
+   1600x1200     60.00  
+   1680x1050     59.95    59.88  
+   1400x1050     59.98    59.95  
+   1600x900      60.00  
+   1280x1024     60.02  
+   1440x900      59.89    59.90  
+   1280x960      60.00  
+   1366x768      59.79    60.00  
+   1360x768      60.02  
+   1280x800      59.81    59.91  
+   1280x768      59.87    59.99  
+   1280x720      60.00  
+   800x600       60.32    56.25  
+   848x480       60.00  
+   640x480       59.94  
+Providers: number : 1
+Provider 0: id: 0x42 cap: 0x2, Sink Output crtcs: 2 outputs: 2 associated providers: 0 name:modesetting
+--- Rapor (bunun foto��raf��n�� at) ---
+00:03.0 VGA compatible controller [0300]: Red Hat, Inc. Virtio 1.0 GPU [1af4:1050] (rev 01)
+card0-Virtual-1: connected virtio-pci
+card0-Virtual-2: connected virtio-pci
+Providers: number : 1
+Provider 0: id: 0x42 cap: 0x2, Sink Output crtcs: 2 outputs: 2 associated providers: 0 name:modesetting
+nvidia_drm modeset: y��klü de��il ya da okunamad��
+/ActiveProfile  Default
+/Notify         3
+BITTI:0
+
+$ pkill -f title=AI; sleep 2; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus gio info /home/kullanici/*/ai-arch.desktop | grep -i -E 'checksum|name'; runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus setsid -f ai-ac
+sh-5.3#   standard::name: ai-arch.desktop
+  standard::display-name: ai-arch.desktop
+  standard::edit-name: ai-arch.desktop
+  standard::copy-name: ai-arch.desktop
+  access::can-rename: TRUE
+  metadata::xfce-exe-checksum: 2330673677ecf73a252d28f47c71e9b68a834c7c3189466d8fe369af5976d2e7
+BITTI:0
+[foto] 08-ai-yeniden
+
+$ runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ekran ayna
+sh-5.3# 
+(xfce4-terminal:1869): xfce4-terminal-WARNING **: 21:58:46.368: Failed to connect to session manager: Oturum yöneticisine bağlanırken hata oluştu: SESSION_MANAGER environment variable not defined
+Virtual-1 connected 1280x800+0+0 
+Virtual-2 connected 1024x768+0+0 
+Tamam, monitör açık. Yerini değiştirmek için: Ayarlar > Ekran
+BITTI:0
+sh-5.3#
+[foto] 09-ayna
+[foto] 09-ayna-ek
+
+$ runuser -u kullanici -- env LANG=tr_TR.UTF-8 HOME=/home/kullanici DISPLAY=:0 XAUTHORITY=/home/kullanici/.Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus ekran uzat
+Virtual-1 connected primary 1280x800+0+0 
+Virtual-2 connected 1024x768+1280+0 
+Tamam, monitör açık. Yerini değiştirmek için: Ayarlar > Ekran
+BITTI:0
+[foto] 10-uzat-ek
+-- giriş ekranı bozulursa yazılı girişe dönüyor mu
+
+$ chmod -x /usr/bin/lightdm; systemctl restart lightdm; sleep 25; systemctl is-active lightdm getty@tty1; fgconsole; chmod +x /usr/bin/lightdm
+sh-5.3# Job for lightdm.service failed because the control process exited with error code.
+See "systemctl status lightdm.service" and "journalctl -xeu lightdm.service" for details.
+inactive
+active
+1
+BITTI:0
+[foto] 11-yedek-giris
+== bitti
