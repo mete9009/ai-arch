@@ -23,6 +23,7 @@ SORULAR = [
     ("sitede rengi mor olsun", lambda s: iyi(s) and '"renk": "mor"' in oku()),
     ("butik kahveci için site hazırla", lambda s: iyi(s) and '"telefon": ""' in oku()),
 ]
+if os.environ.get("ILK"): SORULAR = [x for x in SORULAR if os.environ["ILK"] in x[0]]
 puan, g = 0, []
 for soru, dogru in SORULAR:
     print(f"\n=== {soru}"); t = time.time(); son["c"] = ""; s = ""

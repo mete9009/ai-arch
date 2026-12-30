@@ -864,12 +864,33 @@ def kod_ayikla(yazi):
             "dosyalar": [{"ad": a, "icerik": i} for a, i in dosyalar.items()]}
 
 
+def tekrarda(yazi):
+    """Model aynı parçayı dönüp dolaşıp yazmaya başladıysa True."""
+    son = yazi[-120:]
+    return len(yazi) > 700 and (not yazi[-400:].strip() or bool(son.strip()) and yazi[-3000:].count(son) >= 4)
+
+
 def kod_sor(model, mesaj, yazi):
-    """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor."""
-    for isi in (0.2, 0.5):
-        with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": False, "think": False,
-                                                 "options": {"temperature": isi, "num_predict": 6000, "num_ctx": 16384}}) as c:
-            m = kod_ayikla(json.load(c)["message"]["content"])
+    """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor. Tekrara giren cevabı kesip yeniden ister."""
+    for isi in (0.2, 0.5, 0.8):
+        metin, bakilan, takildi = "", 0, False
+        with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": True, "think": False,
+                                                 "options": {"temperature": isi, "num_predict": 5000, "num_ctx": 16384}}, 600) as c:
+            for satir in c:
+                if not satir.strip():
+                    continue
+                m = json.loads(satir)
+                if "error" in m:
+                    raise RuntimeError(str(m["error"])[:300])
+                metin += m.get("message", {}).get("content", "")
+                if len(metin) - bakilan > 200:
+                    bakilan, takildi = len(metin), tekrarda(metin)
+                    if takildi:
+                        break
+        if takildi:
+            print(f"{G}Kendimi tekrar etmeye başladım, baştan yazıyorum.{N}")
+            continue
+        m = kod_ayikla(metin)
         if m["dosyalar"]:
             return m
     return None

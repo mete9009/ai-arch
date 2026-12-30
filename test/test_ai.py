@@ -19,7 +19,15 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.yaz({"models": [{"name": "huihui_ai/qwen3.5-abliterated:4b"}]})
     def do_POST(self):
         gelen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        self.yaz({"message": H.cevaplar.pop(0)})
+        c = H.cevaplar.pop(0)
+        if c == "DÖNGÜ":  # susmak bilmeyen model
+            self.send_response(200); self.end_headers()
+            try:
+                for i in range(100000): self.wfile.write((json.dumps({"message": {"content": "    dugme = tk.Button(p, text='1')\n"}}) + "\n").encode())
+                H.bitti = True
+            except OSError: pass
+            return
+        self.yaz({"message": c})
 
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -135,6 +143,7 @@ o = dene([proje("import uydurmalib", "main.py"), proje("print('onsuz')", "main.p
 os.environ["PATH"] = eski_yol; del os.environ["PYTHONPATH"]
 bozuk_ = proje("ad = input('sayı? ')\nprint(1/0)", "main.py")
 o = dene_tty([bozuk_, oyun], [("\n> ", "python zar oyunu yap\r"), ("[e/h] ", "e\r"), ("sayı? ", "1\r"), ("sayı? ", "3\r"), ("\n> ", "çık\r")]); assert "düzeltiyorum" in o and "tahminin 3" in o and "ZeroDivisionError" in gelen[1]["messages"][-1]["content"], o
+o = dene(["DÖNGÜ", proje("print('kurtuldu')")], "python kalem programı yaz\nçık\n", "otomatik"); assert "baştan yazıyorum" in o and "kurtuldu" in o and not hasattr(H, "bitti"), o
 n = len(os.listdir(EV + "/projeler"))
 o = dene([], "python ile program yaz\nçık\n", "otomatik"); assert "konusu ne olsun" in o and not gelen and yok()
 o = dene([ev_, proje("print('skor')")], "sayı oyunu yapabilir misin\nevet skor da tutsun\nçık\n", "otomatik"); assert "skor da tutsun" in gelen[1]["messages"][-1]["content"], o
@@ -171,6 +180,7 @@ for q, bek in {"maç adresimi yaz": "ag", "ip dresini yaz kaydetme": "ag", "dns 
     "8000 portunu kim kullanıyor": "ag", "seri numaram kaç": "sistem", "bilgisayarımın modeli ne": "sistem", "wifi ye bağlan": "wifi", "vlc kur": "program-kur", "selam nasılsın": None, "canım sıkkın": None, "excel yap": "excel", "indirilenler klasöründe ne var": "dosya",
     "liste.txt nin adını a.txt yap": "dosya"}.items():
     r = ai.skill_bul(q); assert (r and r["ad"]) == bek, (q, r and r["ad"])
+assert not ai.tekrarda("".join(f"satir_{i} = {i * 7}\n" for i in range(300))) and ai.tekrarda("a = 1\n" * 200)
 assert ai.duzelt("pip install requests PIL") == "kur python-requests python-pillow"
 for q, v_ in {"ls -la": 1, "df -h": 1, "ip a": 1, "ip adresim ne": 0, "date": 1, "python ile oyun yaz": 0, "git nedir": 0, "cat ~/a.txt": 1, "find dosya": 1, "kur vlc": 0}.items(): assert bool(ai.ham_komut(q)) == bool(v_) or not __import__("shutil").which(q.split()[0]), q
 for q, v_ in {"echo a > ~/x": 1, "ls 2>/dev/null": 0, "ls > /dev/null 2>&1": 0, "ip a | tee b.txt": 1, "awk '$1>5'": 0, "echo x >> y": 1}.items(): assert ai.dosyaya_yazar(q) == bool(v_), q

@@ -2,6 +2,8 @@ name: Yetenek denemesi
 on:
   workflow_dispatch:
     inputs:
+      ilk:
+        default: ''
       modeller:
         default: '["huihui_ai/qwen3.5-abliterated:4b"]'
 permissions:
@@ -44,9 +46,10 @@ jobs:
       - name: Kod ve site yazdır
         env:
           MODEL: ${{ matrix.model }}
+          ILK: ${{ inputs.ilk }}
         run: |
           mkdir /tmp/cikti
-          docker run --rm -e MODEL -v "$PWD":/repo:ro -v /tmp/cikti:/cikti archlinux:latest bash -c '
+          docker run --rm -e MODEL -e ILK -v "$PWD":/repo:ro -v /tmp/cikti:/cikti archlinux:latest bash -c '
             pacman -Syu --noconfirm python tk ollama sudo which php php-sqlite >/dev/null 2>&1
             export PYTHONDONTWRITEBYTECODE=1
             mkdir -p /usr/share/ai-arch; cp -r /repo/airootfs/usr/share/ai-arch/{skills,site} /usr/share/ai-arch/
