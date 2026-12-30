@@ -1,0 +1,25 @@
+name: Oyun değiştirme denemesi
+on:
+  workflow_dispatch:
+    inputs:
+      modeller:
+        default: '["huihui_ai/qwen3.5-abliterated:4b"]'
+permissions:
+  contents: read
+jobs:
+  oyun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.modeller) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm -e MODEL="${{ matrix.model }}" -v "$PWD":/repo:ro archlinux:latest bash -c '
+            pacman -Syu --noconfirm python tk ollama sudo which xorg-server-xvfb xorg-xauth ttf-dejavu >/dev/null 2>&1
+            export PYTHONDONTWRITEBYTECODE=1
+            ollama serve >/tmp/o.log 2>&1 & sleep 5
+            ollama pull "$MODEL" >/dev/null 2>&1 || echo INMEDI
+            xvfb-run -a python /repo/test/oyun.py "$MODEL"'

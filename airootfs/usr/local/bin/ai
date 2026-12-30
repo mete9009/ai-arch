@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Yerel yapay zeka ile bilgisayarı yöneten terminal asistanı.
 Her komut ekranda görünür. Silme ve disk işleri, izin ayarı ne olursa olsun onay ister."""
-import ast, glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import ast, tempfile, glob, itertools, json, os, re, shlex, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 try:
     import readline  # ok tuşları, Delete ve önceki yazılanlar çalışsın
 except ImportError:
@@ -728,10 +728,42 @@ def projeyi_calistir(model, gecmis):
     return ozet
 
 
+# Programı olduğu gibi çalıştırır; sadece gerçekten pencere açtı mı ya da kullanıcıya bir şey sordu mu, onu not eder
+KOSUCU = '''
+import builtins, os, sys, traceback, types
+yol = sys.argv[1]; sys.argv = sys.argv[1:]; sys.path[0] = os.path.dirname(os.path.abspath(yol))
+iz = os.environ.pop("AI_IZ")
+def isaret(f):
+    def g(*a, **k):
+        open(iz, "w").close()
+        return f(*a, **k)
+    return g
+builtins.input = isaret(builtins.input)
+with open(yol, encoding="utf-8") as f: kaynak = f.read()
+if "tkinter" in kaynak:
+    try:
+        import tkinter, tkinter.commondialog as c
+        tkinter.Misc.mainloop = isaret(tkinter.Misc.mainloop); tkinter.Misc.wait_window = isaret(tkinter.Misc.wait_window)
+        tkinter.mainloop = isaret(tkinter.mainloop); c.Dialog.show = isaret(c.Dialog.show)
+    except ImportError: pass
+m = types.ModuleType("__main__"); m.__file__ = yol; sys.modules["__main__"] = m
+try: exec(compile(kaynak, yol, "exec"), m.__dict__)
+except SystemExit: raise
+except KeyboardInterrupt: sys.exit(130)
+except BaseException as h:
+    traceback.print_exception(type(h), h, h.__traceback__.tb_next); sys.exit(1)
+'''
+
+
 def terminalde(komut, klasor=None):
     """Kullanıcıyla konuşan programı ekrana bağlı çalıştırır. (özet, hata metni) döndürür; hata yoksa ikincisi boştur."""
-    parca = []
-    p = subprocess.Popen(komut, cwd=klasor or EV, stderr=subprocess.PIPE)
+    parca, iz, metin = [], None, ""
+    if len(komut) == 2 and komut[1].endswith(".py"):
+        iz = os.path.join(tempfile.mkdtemp(prefix="ai-"), "gorundu")
+        with open(os.path.join(klasor or EV, komut[1]), encoding="utf-8", errors="replace") as f:
+            metin = f.read()
+        komut = [komut[0], "-c", KOSUCU, komut[1]]
+    p = subprocess.Popen(komut, cwd=klasor or EV, stderr=subprocess.PIPE, env={**os.environ, "AI_IZ": iz or ""})
 
     def aktar():
         while True:
@@ -743,9 +775,11 @@ def terminalde(komut, klasor=None):
             sys.stderr.flush()
     okur = threading.Thread(target=aktar, daemon=True)
     okur.start()
+    durduruldu = False
     try:
         kod_ = p.wait()
     except KeyboardInterrupt:
+        durduruldu = True
         try:
             p.wait(3)
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
@@ -755,6 +789,12 @@ def terminalde(komut, klasor=None):
     yazi = b"".join(parca).decode(errors="replace").strip()
     if kod_ not in (0, 130, -2) or "Exception in Tkinter callback" in yazi:
         return f"Program hata verdi (çıkış kodu: {kod_}).", yazi[-2500:] or f"çıkış kodu: {kod_}"
+    if iz and not durduruldu and not os.path.exists(iz):
+        if "tkinter" in metin:
+            return "Program pencere açmadan kapandı.", ("Program hata vermedi ama HİÇBİR PENCERE AÇMADAN hemen kapandı, kullanıcı hiçbir şey görmedi. "
+                    "Pencereyi oluştur, en sonda pencere.mainloop() çağır; main() gibi bir fonksiyon varsa gerçekten çağrıldığından emin ol.")
+        if "input(" in metin:
+            return "Program bir şey sormadan kapandı.", "Program hata vermedi ama kullanıcıya hiçbir şey sormadan hemen kapandı. Ana fonksiyonun gerçekten çağrıldığından emin ol."
     print(f"\n{G}Program kapandı.{N}")
     return "çıkış kodu: 0\nProgram kullanıcıyla ekranda çalıştı ve kapandı.", ""
 
@@ -1368,6 +1408,14 @@ def isle(model, gecmis, soru):
         return
     if calistir_iste(soru):
         kaydet(gecmis, soru, projeyi_calistir(model, gecmis))
+        return
+    if son_proje and son_proje[1] == "kod" and len(k.split()) <= 14 and not soru_mu(k) \
+            and re.search(r"(gözük|görün|açıl|çık|gel|çalış|göster)m[aeıiuü](d[ıi]|yor)|hemen kapan|kendi kendine kapan|bir şey (yok|olmadı)|donuyor|dondu|çöktü|çöküyor", k):
+        # Kullanıcının gördüğü sorun, "çalıştı" diyen çıktıdan daha doğrudur
+        global hemen_ac
+        hemen_ac = True
+        print(f"{M}Bakıp düzeltiyorum, sonra yeniden açacağım.{N}")
+        kaydet(gecmis, soru, kod(kod_modeli(model), gecmis, f"Kullanıcı bu programı açtı ve şu sorunu söyledi: \"{soru}\". Sebebini bul ve düzelt, programın geri kalan özelliklerini koru.", son_proje[0]))
         return
     if duzelt_iste(soru):
         kaydet(gecmis, soru, (site if son_proje[1] == "site" else kod)(model if son_proje[1] == "site" else kod_modeli(model), gecmis, soru, son_proje[0]))
