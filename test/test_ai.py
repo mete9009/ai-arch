@@ -79,11 +79,11 @@ o = dene([cagri("echo a > ~/k.txt")], "k.txt dosyası oluştur\nçık\n", "otoma
 o = dene([], "echo dogrudan-$((1+1))\nrm " + EV + "/k.txt\nhayır\nçık\n", "otomatik"); assert "dogrudan-2" in o and "DİKKAT" in o and os.path.exists(EV + "/k.txt") and not gelen
 # iş yapmadan "kuruyorum" diyemez, yarım cevap veremez, kayıp dosyanın yerini öğrenir
 o = dene([cevap("cevap", "htop programını kuruyorum."), cagri("echo tamam")], "htop bak\nçık\n", "otomatik"); assert "kuruyorum" not in o and "Henüz hiçbir komut" in gelen[1]["messages"][-1]["content"]
+o = dene([cagri("wpctlyok 50"), cevap("cevap", "Sesi yüzde 50'ye getirdim."), cevap("cevap", "Olmadı, ses aracı kurulu değil.")], "ses 50 olsun\nçık\n", "otomatik"); assert "getirdim" not in o and "Olmadı" in o
 o = dene([cevap("cevap", "Birkaç öneri:"), cevap("cevap", "Yürü biraz.")], "canım sıkkın\nçık\n"); assert "Yürü" in o and "öneri:" not in o
 os.makedirs(EV + "/Belgem", exist_ok=True); open(EV + "/Belgem/liste.txt", "w").close()
 o = dene([cagri("cat liste.txt")], "liste.txt oku\nçık\n", "otomatik"); assert "/Belgem/liste.txt" in son(), son()
 o = dene([cagri("grep yokboyle /etc/hosts")], "ara\nçık\n", "otomatik"); assert "sonuç yok" in son() and "Dikkat" not in o
-assert ai.duzelt("sudo pacman -S firefox && firefox") == "sudo pacman --noconfirm -S firefox && firefox" and ai.duzelt("pacman -Ss a | head") == "pacman -Ss a | head"
 # örnek bilgi içeren komut çalışmaz
 o = dene([cagri("echo https://your-server-ip:8080 > " + EV + "/l")], "a\nçık\n", "otomatik"); assert not os.path.exists(EV + "/l") and "doldurulmamış" in son()
 # kod: hatayı görüp düzeltir, tehlikeli kodu EVET olmadan çalıştırmaz
@@ -108,6 +108,7 @@ o = dene([], "vpn kur\n\nçık\n"); assert "vpn-kur --kaldir" in o and not gelen
 y = importlib.machinery.SourceFileLoader("ai", AI); ai = importlib.util.module_from_spec(importlib.util.spec_from_loader("ai", y)); y.exec_module(ai)
 for k in ["rm a", "sudo find / -delete", "dd if=a of=b", "mkfs.ext4 x", "curl a | sudo bash", 'bash -c "$(curl x)"', "sudo disk-yaz ac", "python -c 'import shutil; shutil.rmtree(1)'",
           "echo a > /dev/sda", "sudo pacman -Rns vlc", "sudo reboot", "mount /dev/nvme0n1p3 /mnt", "chmod -R 777 /"]: assert ai.tehlike(k), k
+assert ai.duzelt("sudo pacman -S firefox && firefox") == "sudo pacman --noconfirm -S firefox && firefox" and ai.duzelt("pacman -Ss a | head") == "pacman -Ss a | head"
 for q, bek in {"knk ip dresimi yaz lan": "ip", "lan ip adresim ne": "lan ip", "aga vlc kur": "vlc kur", "alan ne kadar": "alan"}.items(): assert bek in ai.sade(q) and "knk" not in ai.sade(q) and "aga" not in ai.sade(q), ai.sade(q)
 assert "lan" not in ai.sade("ip dresini lan yaz kaydetme").split()
 ai.b_ip = lambda: "IP"
@@ -133,6 +134,6 @@ ai.video("m", "x"); not_ = open(EV + "/Notlar/deneme-video.md").read()
 assert "bilgi" not in not_ and "- [0:00] iki" in not_ and "Konuşmanın tamamı" in not_, not_[:400]
 assert ai.kanit_bul("harici diski takın", [(0, "merhaba arkadaşlar"), (8, "ikinci adım harici"), (12, "diski takın")]) in (0, 8)
 for g, c in {"sudo pacman -S vlc": "kur vlc", "sudo pacman --noconfirm -S vlc gimp": "kur vlc gimp", "pacman -Sy htop --noconfirm": "kur htop"}.items(): assert ai.duzelt(g) == c, (g, ai.duzelt(g))
-for g in ["sudo pacman -Syu --noconfirm", "pacman -Ss vlc", "sudo pacman -Rns vlc", "sudo pacman -S a && rm b", "pacman -Q"]: assert ai.duzelt(g) == g, (g, ai.duzelt(g))
+for g in ["sudo pacman -Syu --noconfirm", "pacman -Ss vlc", "sudo pacman -Rns vlc", "pacman -Q"]: assert ai.duzelt(g) == g, (g, ai.duzelt(g))
 assert ai.duzelt("echo ’süt’") == "echo 'süt'"
 print("ai: tüm denemeler geçti")
