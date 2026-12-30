@@ -1,0 +1,33 @@
+name: Güncelleme dene
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  yukselt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hazırlık
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -q && sudo apt-get install -yq qemu-system-x86 ovmf imagemagick xorriso
+          sudo chmod 666 /dev/kvm
+      - name: Son ISO'yu indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl && gh release download -p '*' -D dl
+          cat dl/*.iso* > usb.img && rm dl/*.iso*
+          (cd dl && echo "$(cut -d' ' -f1 SHA256.txt)  ../usb.img" | sha256sum -c)
+      - name: Sanal makinede dene
+        run: |
+          git archive --prefix=ai-arch/ HEAD | gzip > yeni.tgz
+          python3 test/yukselt.py
+      - name: Sonuçları yayınla
+        if: always()
+        run: |
+          mkdir -p sonuc && cd sonuc && git init -q -b deneme-sonucu && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Deneme sonucu ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" deneme-sonucu

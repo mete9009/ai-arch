@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AI
+Comment=Yapay zeka yardımcısını aç
+Exec=ai-ac
+Icon=/usr/share/ai-arch/simge.svg
+Terminal=false
+Categories=Utility;

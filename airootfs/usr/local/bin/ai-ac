@@ -1,0 +1,2 @@
+#!/bin/sh
+exec xfce4-terminal --title=AI --geometry=84x28-40-60 -x bash -c "ai; exec bash"

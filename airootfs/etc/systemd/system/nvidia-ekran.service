@@ -1,0 +1,12 @@
+[Unit]
+Description=NVIDIA kartina bagli monitor cikislarini ac
+Before=display-manager.service getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/bin/sh -c 'grep -qix 0x10de /sys/bus/pci/devices/*/vendor && modprobe nvidia_drm'
+TimeoutStartSec=20
+
+[Install]
+WantedBy=multi-user.target

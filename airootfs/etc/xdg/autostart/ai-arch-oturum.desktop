@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=AI Arch oturum ayarları
+Exec=oturum-ac
+NoDisplay=true

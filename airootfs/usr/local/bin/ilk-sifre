@@ -23,5 +23,6 @@ echo "$k ALL=(ALL:ALL) $yetki" > "$gecici"
 sudo visudo -cqf "$gecici"
 sudo install -m 440 -o root -g root "$gecici" "/etc/sudoers.d/$k"
 rm -f "$gecici"
+sudo gorunum || true
 echo "Tamam. Bundan sonra açılışta bu şifre sorulacak."
 sleep 2

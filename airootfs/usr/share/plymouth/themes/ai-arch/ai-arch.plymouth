@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=AI Arch
+Description=Sovalye kilicini kayaya indirir
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ai-arch
+ScriptFile=/usr/share/plymouth/themes/ai-arch/ai-arch.script

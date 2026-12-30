@@ -30,6 +30,7 @@ ln -sf /usr/lib/systemd/system/NetworkManager-dispatcher.service "$sys/dbus-org.
 # İnternet yokken açılışı bekletmesin
 rm -f "$sys/sysinit.target.wants/systemd-time-wait-sync.service"
 ln -sf /etc/systemd/system/ollama.service "$sys/multi-user.target.wants/ollama.service"
+ln -sf /etc/systemd/system/nvidia-ekran.service "$sys/multi-user.target.wants/nvidia-ekran.service"
 ln -sf /etc/systemd/system/wifi-kapat.service "$sys/multi-user.target.wants/wifi-kapat.service"
 ln -sf /usr/share/zoneinfo/Europe/Istanbul "$profil/airootfs/etc/localtime"
 
@@ -66,6 +67,10 @@ file_permissions+=(
   ["/usr/local/bin/kur"]="0:0:755"
   ["/usr/local/bin/guncelle"]="0:0:755"
   ["/usr/local/bin/vpn-kur"]="0:0:755"
+  ["/usr/local/bin/ai-ac"]="0:0:755"
+  ["/usr/local/bin/oturum-ac"]="0:0:755"
+  ["/usr/local/bin/ekran"]="0:0:755"
+  ["/usr/local/bin/gorunum"]="0:0:755"
   ["/usr/local/bin/tablo"]="0:0:755"
   ["/usr/local/bin/disk-yaz"]="0:0:755"
   ["/usr/local/bin/ilk-sifre"]="0:0:755"
@@ -79,7 +84,7 @@ sed -i '/Installation_guide/d' "$profil/profiledef.sh"
 ent="$profil/efiboot/loader/entries"
 [[ -f "$ent/01-archiso-linux.conf" ]] || { echo "HATA: archiso açılış dosyası değişmiş: $(ls "$ent")" >&2; exit 1; }
 rm -f "$ent"/02-*
-sed -i -e 's/^title .*/title    AI Arch (canli - ayarlar silinir)/' -e '/^options/s/$/ copytoram=n cow_spacesize=4G/' "$ent/01-archiso-linux.conf"
+sed -i -e 's/^title .*/title    AI Arch (canli - ayarlar silinir)/' -e '/^options/s/$/ quiet loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0 copytoram=n cow_spacesize=4G/' "$ent/01-archiso-linux.conf"
 sed -e 's/^title .*/title    AI Arch (kalici)/' -e 's/^sort-key .*/sort-key 02/' \
     -e 's/ cow_spacesize=4G/ cow_label=AIKALICI/' "$ent/01-archiso-linux.conf" > "$ent/02-aiarch-kalici.conf"
 

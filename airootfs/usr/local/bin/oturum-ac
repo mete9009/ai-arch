@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Oturum açılınca: masaüstü simgelerini koyar, bağlı ikinci monitörü açar.
+set -u
+masa="$(. "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" 2>/dev/null; echo "${XDG_DESKTOP_DIR:-$HOME/Desktop}")"
+mkdir -p "$masa" ~/.config/ai-arch
+for f in ai-arch ai-arch-ekran; do
+  k=/usr/share/applications/$f.desktop h="$masa/$f.desktop"
+  [[ -f "$k" ]] || continue
+  # Kullanıcı simgeyi sildiyse geri getirme
+  [[ -e "$h" || ! -e ~/.config/ai-arch/simge-$f ]] || continue
+  cmp -s "$k" "$h" 2>/dev/null || cp "$k" "$h"
+  chmod +x "$h"; touch ~/.config/ai-arch/simge-$f
+  # XFCE "güvenilmeyen başlatıcı" diye sormasın
+  gio set -t string "$h" metadata::xfce-exe-checksum "$(sha256sum "$h" | cut -d' ' -f1)" 2>/dev/null
+done
+# Sonradan takılan monitör masaüstünü kendiliğinden genişletsin
+xfconf-query -c displays -p /Notify -n -t int -s 3 2>/dev/null
+sleep 2
+ekran uzat >~/.config/ai-arch/ekran.log 2>&1
+exit 0

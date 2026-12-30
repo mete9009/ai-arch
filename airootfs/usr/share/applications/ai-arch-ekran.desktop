@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=İkinci Ekran
+Comment=Bağlı monitörü açar
+Exec=xfce4-terminal --title=Ekran --geometry=84x22 -x ekran uzat bekle
+Icon=video-display
+Terminal=false
+Categories=Settings;

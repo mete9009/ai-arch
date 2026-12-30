@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# İkinci monitör: ekran uzat | ayna | rapor
+set -u
+LC_ALL=C
+is="${1:-uzat}"
+[[ -n "${DISPLAY:-}" ]] || export DISPLAY=:0
+bitir() { [[ "${2:-}" != bekle ]] || { echo; read -rp "Kapatmak için Enter'a bas. "; }; exit "$1"; }
+bekle="${2:-}"
+rapor() {
+  echo "--- Rapor (bunun fotoğrafını at) ---"
+  lspci -nn | grep -Ei 'vga|3d|display' | cut -c1-110
+  for d in /sys/class/drm/card*-*; do echo "$(basename "$d"): $(cat "$d/status" 2>/dev/null) $(basename "$(readlink -f "$d/device/device/driver" 2>/dev/null)" 2>/dev/null)"; done
+  xrandr --listproviders | sed 's/Output, //g' | cut -c1-140
+  echo "nvidia_drm modeset: $(sudo -n cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null || echo yüklü değil ya da okunamadı)"
+}
+[[ "$is" != rapor ]] || { rapor; bitir 0 "$bekle"; }
+
+# HDMI çıkışı ikinci karta (NVIDIA) bağlıysa görüntüyü ona da gönder
+ilk="$(xrandr --listproviders | sed -n 's/^Provider 0: id: \(0x[0-9a-f]*\).*/\1/p')"
+while read -r id; do
+  [[ -z "$id" || "$id" == "$ilk" ]] || xrandr --setprovideroutputsource "$id" "$ilk" 2>/dev/null
+done < <(xrandr --listproviders | grep -i 'sink output' | sed -n 's/.* id: \(0x[0-9a-f]*\) .*/\1/p')
+sleep 1
+
+mapfile -t bagli < <(xrandr --query | awk '$2=="connected"{print $1}')
+ana="$(xrandr --query | awk '$2=="connected" && $3=="primary"{print $1; exit}')"
+[[ -n "$ana" ]] || ana="$(printf '%s\n' "${bagli[@]}" | grep -m1 -E '^(eDP|LVDS)' || echo "${bagli[0]:-}")"
+if (( ${#bagli[@]} < 2 )); then
+  echo "İkinci monitör görünmüyor. Kablo iki uçta da takılı mı, monitör açık ve doğru girişte (HDMI) mi?"
+  echo "Araya çoklayıcı (KVM) koyduysan monitörü doğrudan laptopa takıp dene."
+  rapor; bitir 1 "$bekle"
+fi
+onceki="$ana"; hata=0
+for c in "${bagli[@]}"; do
+  [[ "$c" != "$ana" ]] || continue
+  acik="$(xrandr --query | grep -E "^$c connected.* [0-9]+x[0-9]+\+")"
+  if [[ "$is" == ayna ]]; then xrandr --output "$c" --auto --same-as "$ana"
+  # Zaten yan yana açıksa kullanıcının düzenini bozma
+  elif [[ -n "$acik" && "$acik" != *"+0+0"* ]]; then :
+  else xrandr --output "$ana" --auto --primary --output "$c" --auto --right-of "$onceki"; fi
+  xrandr --query | grep -qE "^$c connected.* [0-9]+x[0-9]+\+" || hata=1
+  onceki="$c"
+done
+xrandr --query | grep ' connected' | cut -d'(' -f1
+if (( hata )); then echo "Monitör görünüyor ama açılamadı."; rapor; bitir 1 "$bekle"; fi
+echo "Tamam, monitör açık. Yerini değiştirmek için: Ayarlar > Ekran"
+bitir 0 "$bekle"

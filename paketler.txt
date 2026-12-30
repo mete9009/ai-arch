@@ -91,3 +91,7 @@ php-sqlite
 wireguard-tools
 qrencode
 openssh
+# Grafik giriş ekranı ve açılış animasyonu
+lightdm
+lightdm-gtk-greeter
+plymouth

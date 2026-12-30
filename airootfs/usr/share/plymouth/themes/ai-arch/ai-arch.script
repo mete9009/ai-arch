@@ -1,0 +1,22 @@
+Window.SetBackgroundTopColor(0.078, 0.102, 0.220);
+Window.SetBackgroundBottomColor(0.227, 0.173, 0.314);
+KARE = 44;
+en = Window.GetWidth(); boy = Window.GetHeight();
+oran = boy * 0.72 / 747;
+if (oran > 1.4) oran = 1.4;
+for (i = 0; i < KARE; i++) {
+  r = Image("s" + i + ".png");
+  kareler[i] = r.Scale(r.GetWidth() * oran, r.GetHeight() * oran);
+}
+sovalye = Sprite(kareler[0]);
+sovalye.SetPosition(Window.GetX() + (en - kareler[0].GetWidth()) / 2, Window.GetY() + boy * 0.06, 1);
+y = Image("yazi.png");
+yazi_resim = y.Scale(y.GetWidth() * oran, y.GetHeight() * oran);
+yazi = Sprite(yazi_resim);
+yazi.SetPosition(Window.GetX() + (en - yazi_resim.GetWidth()) / 2, Window.GetY() + boy * 0.80, 1);
+sayac = 0;
+fun yenile() {
+  sayac++;
+  sovalye.SetImage(kareler[Math.Int(sayac / 2.2) % KARE]);
+}
+Plymouth.SetRefreshFunction(yenile);

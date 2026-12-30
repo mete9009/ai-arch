@@ -1,4 +1,4 @@
 [Desktop Entry]
 Type=Application
 Name=AI
-Exec=xfce4-terminal --title=AI --geometry=84x28-40-60 -x bash -c "ai; exec bash"
+Exec=ai-ac

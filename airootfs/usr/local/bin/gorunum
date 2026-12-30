@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Açılış animasyonunu ve grafik giriş ekranını devreye alır. Tekrar çalıştırmak zararsızdır.
+set -uo pipefail
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+k=kullanici
+systemctl daemon-reload 2>/dev/null
+systemctl enable -q nvidia-ekran.service
+
+if command -v plymouthd >/dev/null; then
+  # Kapanışta animasyon yok: takılırsa sebebi görünsün
+  systemctl mask -q plymouth-poweroff.service plymouth-reboot.service plymouth-halt.service plymouth-kexec.service
+  # Animasyondan önceki yazıları gizle (USB'nin açılış bölümündeki ayar dosyası)
+  kaynak="$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null)"
+  ust="$(lsblk -ndo PKNAME "${kaynak:-/yok}" 2>/dev/null)"
+  esp="$([[ -n "$ust" ]] && lsblk -nrpo NAME,PARTTYPE "/dev/$ust" | awk '$2=="0xef" || $2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1; exit}')"
+  t="$(mktemp -d)"
+  if [[ -n "$esp" ]] && mount "$esp" "$t" 2>/dev/null; then
+    for f in "$t"/loader/entries/*.conf; do
+      grep -q '^options.*archisobasedir' "$f" && ! grep -q '^options.* quiet' "$f" || continue
+      sed '/^options/s/$/ quiet loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0/' "$f" > "$t/yeni.tmp" \
+        && grep -q '^linux' "$t/yeni.tmp" && grep -q '^options.*archisobasedir.* quiet' "$t/yeni.tmp" && cat "$t/yeni.tmp" > "$f"
+      rm -f "$t/yeni.tmp"
+    done
+    sync; umount "$t"
+  fi
+  rmdir "$t" 2>/dev/null
+  echo "Açılış animasyonu hazır."
+fi
+
+# Şifre yoksa (canlı mod) giriş ekranına gerek yok
+if command -v lightdm >/dev/null && [[ -f /usr/share/xgreeters/lightdm-gtk-greeter.desktop && "$(passwd -S $k | awk '{print $2}')" == P ]]; then
+  p=/home/$k/.bash_profile
+  grep -q 'is-active -q lightdm' "$p" 2>/dev/null || sed -i 's/^if \[\[ -z \$DISPLAY && \$(tty) == \/dev\/tty1 \]\]; then/if [[ -z $DISPLAY \&\& $(tty) == \/dev\/tty1 ]] \&\& ! systemctl is-active -q lightdm; then/' "$p"
+  if systemctl enable -q --force lightdm.service && systemctl set-default -q graphical.target; then echo "Giriş ekranı hazır."; fi
+fi
+exit 0

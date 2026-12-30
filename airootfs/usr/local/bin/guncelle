@@ -4,17 +4,27 @@ set -euo pipefail
 LC_ALL=C  # Türkçe sıralamada [a-z-] kalıbı "-" işaretini kabul etmiyor
 dur() { echo "HATA: $*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+k_="${AI_ARCH_KLASOR:-}"  # yeni sürümün guncelle'si, inen klasörle yeniden çağrıldı
 adres="${AI_ARCH_ADRES:-https://codeload.github.com/mete9009/ai-arch/tar.gz/refs/heads/kararli}"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+if [[ -n "$k_" ]]; then
+  mv "$k_" "$t/a"
+else
 echo "Yeni sürüm indiriliyor..."
 curl -fsSL --retry 2 --max-time 120 "$adres" -o "$t/a.tgz" || dur "İndiremedim. İnternet bağlı mı?"
 mkdir "$t/a"; tar xzf "$t/a.tgz" -C "$t/a" --strip-components=1
+fi
 k="$t/a/airootfs"
 [[ -f "$k/usr/local/bin/ai" ]] || dur "İnen dosya eksik, hiçbir şeyi değiştirmedim."
 for f in "$k"/usr/local/bin/*; do
   if head -1 "$f" | grep -q python; then python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f"; else bash -n "$f"; fi \
     || dur "$(basename "$f") bozuk indi, hiçbir şeyi değiştirmedim."
 done
+# Yeni sürümün kendi güncelleyicisi farklıysa işi ona bırak: yeni adımlar tek seferde çalışsın
+if [[ -z "$k_" ]] && ! cmp -s "$0" "$k/usr/local/bin/guncelle"; then
+  d="$(mktemp -d)"; mv "$t/a" "$d/a"; cp "$d/a/airootfs/usr/local/bin/guncelle" "$d/guncelle"
+  AI_ARCH_KLASOR="$d/a" bash "$d/guncelle"; s=$?; rm -rf "$d"; exit $s
+fi
 install -d /usr/share/ai-arch
 rm -rf /usr/share/ai-arch/skills.yeni
 cp -r "$k/usr/share/ai-arch/skills" /usr/share/ai-arch/skills.yeni
@@ -22,13 +32,24 @@ rm -rf /usr/share/ai-arch/skills /usr/share/ai-arch/site
 mv /usr/share/ai-arch/skills.yeni /usr/share/ai-arch/skills
 cp -r "$k/usr/share/ai-arch/site" /usr/share/ai-arch/site
 chown -R root:root /usr/share/ai-arch; chmod -R a+rX /usr/share/ai-arch
-install -Dm644 "$k/etc/php/conf.d/ai-arch.ini" /etc/php/conf.d/ai-arch.ini
+ayar() { local f; for f in "$@"; do install -Dm644 "$k/$f" "/$f"; done; }
+ayar etc/php/conf.d/ai-arch.ini etc/modprobe.d/nvidia-ekran.conf etc/xdg/autostart/ai-arch-oturum.desktop \
+  etc/systemd/system/{nvidia-ekran,yazili-giris}.service etc/systemd/system/{plymouth-start,lightdm}.service.d/ai-arch.conf \
+  etc/xdg/lightdm/lightdm-gtk-greeter.conf.d/50-ai-arch.conf usr/share/applications/ai-arch{,-ekran}.desktop
+install -m644 "$k"/usr/share/ai-arch/{duvar.png,duvar.svg,simge.svg} /usr/share/ai-arch/
+rm -rf /usr/share/plymouth/themes/ai-arch; install -d /usr/share/plymouth/themes
+cp -r "$k/usr/share/plymouth/themes/ai-arch" /usr/share/plymouth/themes/; chmod -R a+rX /usr/share/plymouth
 install -o root -g root -m 755 "$k"/usr/local/bin/* /usr/local/bin/
 eksik=()
 while read -r p; do [[ -z "$p" ]] || pacman -Q "$p" >/dev/null 2>&1 || eksik+=("$p"); done < <(grep -vE '^\s*(#|$)' "$t/a/ek-paketler.txt" 2>/dev/null || true)
 if (( ${#eksik[@]} )) && [[ -z "${PAKETSIZ:-}" ]]; then
   echo "Skill'lerin istediği programlar kuruluyor: ${eksik[*]}"
   /usr/local/bin/kur "${eksik[@]}" || echo "Bazı programlar kurulamadı, sonra tekrar 'guncelle' yaz."
+fi
+ayar etc/plymouth/plymouthd.conf  # paketten sonra: paketin kendi ayarının yerine geçer
+/usr/local/bin/gorunum </dev/null || true
+if [[ -S /run/user/1000/bus && -S /tmp/.X11-unix/X0 ]]; then
+  runuser -u kullanici -- env HOME=/home/kullanici DISPLAY=:0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus timeout 30 oturum-ac </dev/null >/dev/null 2>&1 || true
 fi
 echo "Güncellendi. Skill'ler: $(find /usr/share/ai-arch/skills -name '*.md' -printf '%f ' | sed 's/\.md//g')"
 grep -q cow_label= /proc/cmdline 2>/dev/null || echo "Not: canlı moddasın, kapatınca bu güncelleme silinir."
