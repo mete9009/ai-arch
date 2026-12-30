@@ -53,7 +53,9 @@ def oyna():
         yz = [str(b.cget("text")) for b in gez(ust[0]) if b.winfo_class() in ("Button", "TButton")]
         print("PENCERE KUTUSU", yz, "adım", r.adim, flush=True); r.kutu += 1
         ad = "Yeniden" if r.kutu == 1 else "Tamam"
-        [b.invoke() for b in list(gez(ust[0])) if b.winfo_class() in ("Button", "TButton") and ad.lower() in str(b.cget("text")).lower()][:1]; return
+sec = [b for b in gez(ust[0]) if b.winfo_class() in ("Button", "TButton") and ad.lower() in str(b.cget("text")).lower()]
+        if sec: sec[0].invoke()
+        return
     g = [w for w in hepsi if w.winfo_class() in ("Entry", "TEntry")]
     if g and dug:
         g[0].config(state="normal"); g[0].delete(0, "end"); g[0].insert(0, "1" if r.adim % 2 else "2"); print("TAHMİN", r.adim, [str(w.cget("text")) for w in hepsi if w.winfo_class() == "Label"], flush=True); dug[0].invoke()
@@ -67,7 +69,7 @@ for tur in range(int(os.environ.get("TUR", "2"))):
     k = f"/tmp/oyun{tur}"; os.makedirs(k, exist_ok=True); open(k + "/main.py", "w").write(ILK)
     def dene(komut, klasor=None):
         open(k + "/../oyuncu.py", "w").write(OYUNCU + "\nexec(compile(open(sys.argv[1]).read(), sys.argv[1], 'exec'), {'__name__': '__main__'})")
-        p = subprocess.run(["timeout", "25", "python", k + "/../oyuncu.py", komut[1]], cwd=k, capture_output=True, text=True); dene.son = p.stdout + p.stderr[-800:]
+        p = subprocess.run(["timeout", "25", "python", k + "/../oyuncu.py", komut[1]], cwd=k, capture_output=True, text=True); dene.son = p.stdout + p.stderr[-800:] + ("\nOYUN KAPANDI" if "BİTMEDİ" not in p.stdout else "")
         return ("", p.stderr[-1500:]) if "Traceback" in p.stderr else ("tamam", "")
     dene.son = ""; ai.terminalde = dene; t = time.time()
     ai.kod(model, [], ISTEK, k)

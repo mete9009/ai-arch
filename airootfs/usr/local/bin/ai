@@ -125,8 +125,17 @@ def model_oku():
     return "huihui_ai/qwen3.5-abliterated:4b"
 
 
+KOD_MODELI = "huihui_ai/qwen2.5-coder-abliterate:7b"
+
+
 def kod_modeli(model):
     """~/.config/ai-arch/kod-modeli dosyasında ad varsa kod için o model kullanılır."""
+    isaret = os.path.dirname(KAYIT) + "/kod-modeli-onerildi"
+    if not os.path.exists(isaret) and not os.path.exists(os.path.dirname(KAYIT) + "/kod-modeli") and kalici_mi() and shutil.disk_usage("/").free > 8 * 1024**3:
+        os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
+        open(isaret, "w").close()
+        print(f"\n{G}Küçük model basit programları yazar ama değişiklik isteyince zorlanıyor.{N}")
+        kod_modeli_indir()
     try:
         with open(os.path.dirname(KAYIT) + "/kod-modeli", encoding="utf-8") as f:
             return f.read().strip() or model
@@ -136,7 +145,7 @@ def kod_modeli(model):
 
 
 def kod_modeli_indir():
-    ad = "huihui_ai/qwen2.5-coder-abliterate:7b"
+    ad = KOD_MODELI
     if not kalici_mi():
         print(f"{S}Bunun için kalıcı modda açman lazım; canlı modda RAM'e sığmaz ve kapatınca silinir.{N}")
         return
@@ -925,9 +934,9 @@ def tekrarda(yazi):
     return len(yazi) > 700 and (not yazi[-400:].strip() or bool(son.strip()) and yazi[-3000:].count(son) >= 4)
 
 
-def kod_sor(model, mesaj, yazi):
+def kod_sor(model, mesaj, yazi, kacinci=0):
     """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor. Tekrara giren cevabı kesip yeniden ister."""
-    for isi in (0.2, 0.5, 0.8):
+    for isi in (0.2, 0.5, 0.8, 0.9, 1.0)[kacinci:kacinci + 3]:  # aynı hataya saplanmasın diye her denemede biraz daha farklı yazar
         metin, bakilan, takildi = "", 0, False
         with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": True, "think": False,
                                                  "options": {"temperature": isi, "num_predict": 5000, "num_ctx": 16384}}, 600) as c:
@@ -963,28 +972,12 @@ def soru_kutusu(ana, baslik, mesaj, dugmeler):
         tk.Button(satir, text=d, width=10, command=lambda d=d: (secim.set(d), kutu.destroy())).pack(side="left", padx=5)
     kutu.grab_set(); ana.wait_window(kutu)
     return secim.get()
-Örnek: if soru_kutusu(pencere, "Bitti", "Mesaj", ["Kapat", "Devam"]) == "Devam": ...
-Değişen değer (hak, hedef) fonksiyon içinde güncelleniyorsa global yaz. Yeni tur için değerleri sıfırlayan ayrı bir fonksiyon yaz.'''
-
-
-def maddele(model, soru):
-    """Uzun, karışık isteği yapılacaklar listesine çevirir."""
-    m = sor(model, [{"role": "system", "content":
-        "Kullanıcının bir program için isteğini kısa, net, birbirinden ayrı yapılacaklara böl. Övgü ve sohbet kısmını atla. Hiçbir isteği atlama, yeni istek ekleme, anlamını değiştirme. "
-        "Olumsuzları da yaz (şu gösterilmesin gibi). Koşulları açık yaz (ne zaman ne olacak). Her madde tek cümle."},
-        {"role": "user", "content": soru}], nesne(maddeler={"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 200}}), "isteğini okuyor", 600)
-    return [str(x).strip() for x in m["maddeler"] if str(x).strip()] if m else []
-
-
-def eksik_maddeler(model, maddeler, kaynak):
-    """Yazılan kodda karşılanmayan maddeleri ve sebebini döndürür."""
-    m = sor(model, [{"role": "system", "content":
-        "Titiz bir kod denetçisisin. Her madde için koddaki ilgili satırları izle ve maddenin GERÇEKTEN çalışıp çalışmadığına karar ver. Değişken hiç azaltılmıyorsa, fonksiyon hiç "
-        "çağrılmıyorsa ya da eski davranış duruyorsa madde yapılmamıştır. neden: kısa kanıt."},
-        {"role": "user", "content": f"KOD:\n{kaynak[:12000]}\n\nMADDELER:\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(maddeler, 1))}],
-        nesne(sonuc={"type": "array", "minItems": len(maddeler), "maxItems": len(maddeler), "items": nesne(no={"type": "integer"}, neden={"type": "string", "maxLength": 200}, yapildi={"type": "boolean"})}),
-        "yaptığını kontrol ediyor", 1200, 16384)
-    return [f"{maddeler[x['no'] - 1]} (sorun: {x['neden']})" for x in (m or {}).get("sonuc", []) if x["yapildi"] is False and 0 < x["no"] <= len(maddeler)]
+Kullanırken iki düğmenin de işini yaz:
+    if soru_kutusu(pencere, "Bitti", "Mesaj", ["Kapat", "Devam"]) == "Devam":
+        yeni_tur()
+    else:
+        pencere.destroy()
+Fonksiyonları pencereden ve düğmelerden ÖNCE tanımla. Değişen değer (hak, hedef) fonksiyon içinde güncelleniyorsa global yaz. Yeni tur için değerleri sıfırlayan ayrı bir fonksiyon yaz.'''
 
 
 def kod(model, gecmis, soru, klasor=None):
@@ -997,6 +990,12 @@ def kod(model, gecmis, soru, klasor=None):
             if ad.endswith((".py", ".php", ".html", ".css", ".js", ".json", ".txt")) and os.path.isfile(f"{klasor}/{ad}"):
                 with open(f"{klasor}/{ad}", encoding="utf-8", errors="replace") as f:
                     eski += f"\n### {ad}\n{f.read()[:9000]}"
+    yedek = {}
+    if klasor:
+        for ad in os.listdir(klasor):
+            if os.path.isfile(f"{klasor}/{ad}") and ad.endswith((".py", ".php", ".html", ".css", ".js", ".json")):
+                with open(f"{klasor}/{ad}", "rb") as f:
+                    yedek[ad] = f.read()
     mesaj = [{"role": "system", "content":
         "Deneyimli bir yazılımcısın. İstenen programı eksiksiz ve çalışır halde yaz; '...' ya da 'buraya ekle' gibi boşluk bırakma. Dil belirtilmediyse "
         "Python 3 ve standart kütüphane kullan; pencere gerekiyorsa tkinter. Sadece iş gerçekten gerektiriyorsa yaygın bir kütüphane kullan (oyun grafiği pygame, resim PIL, "
@@ -1007,16 +1006,10 @@ def kod(model, gecmis, soru, klasor=None):
         "Cevabın tam olarak şu biçimde olsun, başka bir şey yazma:\nPROJE: kısa-ad\nDOSYA: main.py\n```python\n(kodun tamamı)\n```\nAÇIKLAMA: ne yaptığı, bir cümle.\n"
         "Birden fazla dosya gerekiyorsa her biri için DOSYA satırını ve kod bloğunu tekrarla; ana dosya main.py ya da index.php olsun."},
         {"role": "user", "content": (f"VAR OLAN PROJE:{eski}\n\nDEĞİŞİKLİK: " if klasor else "") + soru}]
-    maddeler, denetlendi = [], False
-    if len(soru) > 90 and "şu hatayı verdi" not in soru:
-        maddeler = maddele(model, soru)
-        if len(maddeler) > 1:
-            print(f"{G}Anladığım:\n" + "\n".join(f"  {i}. {goster(x)}" for i, x in enumerate(maddeler, 1)) + N)
-            mesaj[1]["content"] += "\n\nYAPILACAKLAR (hepsi çalışmalı):\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(maddeler, 1))
     if re.search(r"kutu|message ?box|mesaj|uyarı|buton|düğme|seçenek", kucuk(soru)) and ("tkinter" in eski or not klasor):
         mesaj[0]["content"] += KUTU_TARIFI
     for deneme in range(4):
-        m = kod_sor(model, mesaj, "kod yazıyor" if not deneme else "hatayı düzeltiyor")
+        m = kod_sor(model, mesaj, "kod yazıyor" if not deneme else "hatayı düzeltiyor", min(deneme, 2))
         if not m:
             print(f"{S}Kodu yazamadım. İşi daha küçük parçaya bölüp ister misin?{N}")
             return "Kod yazılamadı."
@@ -1048,14 +1041,6 @@ def kod(model, gecmis, soru, klasor=None):
             kalan = kutuphane_kur(klasor)
             if kalan:
                 hata = f"{', '.join(kalan)} bu bilgisayarda yok ve kurulamadı. Onları kullanmadan, standart kütüphaneyle yaz" + ("; pencere yerine terminalde çalışsın." if "tkinter" in kalan else ".")
-        if not hata and len(maddeler) > 1 and not denetlendi:
-            denetlendi = True
-            eksik = eksik_maddeler(model, maddeler, "\n".join(str(d["icerik"]) for d in m["dosyalar"]))
-            if eksik:
-                print(f"{S}Eksik kalmış, tamamlıyorum:{N} {goster(eksik[0])[:160]}")
-                mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
-                                     {"role": "user", "content": "Kodda şu istekler yapılmamış ya da çalışmıyor:\n- " + "\n- ".join(eksik) + "\n\nBunları düzelt, çalışan kısımları koru, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
-                continue
         if not hata and baslat.endswith(".py") and elle:
             if not tanitildi:
                 print(f"\n{Y}{goster(str(m['aciklama']))}{N}\nKlasör: {klasor}\nSonra açmak için bana 'çalıştır' yazman yeter.")
@@ -1080,6 +1065,12 @@ def kod(model, gecmis, soru, klasor=None):
         mesaj = mesaj[:2] + [{"role": "assistant", "content": "\n".join(f"DOSYA: {d['ad']}\n```\n{d['icerik']}\n```" for d in m["dosyalar"])},
                              {"role": "user", "content": f"Bu kod şu hatayı verdi:\n{hata[-1800:]}\n\nSebebini düzelt, bütün dosyaları tam haliyle, aynı biçimde yeniden yaz."}]
     son_proje = (klasor, "kod")
+    if hata and yedek and "şu hatayı verdi" not in soru and "şu sorunu söyledi" not in soru:
+        for ad, ic in yedek.items():
+            with open(f"{klasor}/{ad}", "wb") as f:
+                f.write(ic)
+        print(f"{S}Bu değişikliği çalışır hale getiremedim, programı önceki haline geri aldım.{N}" + ("" if model == KOD_MODELI else f"\n{G}Kod modeli böyle işlerde daha iyi: kod modeli{N}"))
+        return f"Değişiklik yapılamadı, {klasor} önceki haline döndü. Son hata: {hata[-300:]}"
     if hata:
         print(f"{S}Çalışır hale getiremedim. Dosyalar {klasor} içinde; hatayı bana 'şu hatayı düzelt: ...' diye yazabilirsin.{N}")
         return f"Proje {klasor} yazıldı ama hata veriyor: {hata[-300:]}"

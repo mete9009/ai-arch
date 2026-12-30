@@ -149,6 +149,8 @@ o = dene(["DÖNGÜ", proje("print('kurtuldu')")], "python kalem programı yaz\n�
 sessiz = proje("def main():\n    ad = input('sayı? ')\nx = 1", "main.py")
 o = dene_tty([sessiz, oyun, oyun], [("\n> ", "python ok oyunu yap\r"), ("[e/h] ", "e\r"), ("sayı? ", "4\r"), ("\n> ", "bende herhangi bir şey gözükmedi\r"), ("sayı? ", "5\r"), ("\n> ", "çalıştır\r"), ("sayı? ", "6\r"), ("\n> ", "çık\r")])
 assert "tahminin 4" in o and "tahminin 5" in o and "tahminin 6" in o and "sormadan" in gelen[1]["messages"][-1]["content"] and "gözükmedi" in gelen[2]["messages"][-1]["content"] and len(gelen) == 3, o
+# değişiklik bozuk çıkarsa çalışan eski hali geri gelir
+o = dene([proje("print('saglam')", "main.py")] + [proje("print(1/0)", "main.py")] * 5, "python fal programı yaz\nkod daha renkli olsun\nçalıştır\nçık\n", "otomatik"); assert "geri aldım" in o and "saglam" in o.split("geri aldım")[1], o
 n = len(os.listdir(EV + "/projeler"))
 o = dene([], "python ile program yaz\nçık\n", "otomatik"); assert "konusu ne olsun" in o and not gelen and yok()
 o = dene([ev_, proje("print('skor')")], "sayı oyunu yapabilir misin\nevet skor da tutsun\nçık\n", "otomatik"); assert "skor da tutsun" in gelen[1]["messages"][-1]["content"], o
