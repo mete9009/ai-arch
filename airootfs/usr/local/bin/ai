@@ -243,36 +243,68 @@ def model_oku():
     return "huihui_ai/qwen3.5-abliterated:4b"
 
 
-KOD_MODELI = "huihui_ai/qwen2.5-coder-abliterate:7b"
+KOD_MODELI = "huihui_ai/qwen2.5-coder-abliterate:14b"
+KUCUK_KOD_MODELI = "huihui_ai/qwen2.5-coder-abliterate:7b"  # RAM'i 16 GB'tan az olanlar için
+
+
+def ram_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            return int(f.readline().split()[1]) / 1024**2
+    except (OSError, ValueError):
+        return 0
 
 
 def kod_modeli(model):
     """~/.config/ai-arch/kod-modeli dosyasında ad varsa kod için o model kullanılır."""
-    isaret = os.path.dirname(KAYIT) + "/kod-modeli-onerildi"
-    if not os.path.exists(isaret) and not os.path.exists(os.path.dirname(KAYIT) + "/kod-modeli") and kalici_mi() and shutil.disk_usage("/").free > 8 * 1024**3:
+    yer = os.path.dirname(KAYIT) + "/kod-modeli"
+    try:
+        with open(yer, encoding="utf-8") as f:
+            secili = f.read().strip()
+    except OSError:
+        secili = ""
+    isaret = yer + "-onerildi-14b"
+    if secili != KOD_MODELI and not os.path.exists(isaret) and kalici_mi() and ram_gb() > 13 and shutil.disk_usage("/").free > 12 * 1024**3:
         os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
         open(isaret, "w").close()
-        print(f"\n{G}Küçük model basit programları yazar ama değişiklik isteyince zorlanıyor.{N}")
-        kod_modeli_indir()
-    try:
-        with open(os.path.dirname(KAYIT) + "/kod-modeli", encoding="utf-8") as f:
-            return f.read().strip() or model
-    except OSError:
-        # Kodu USB ile gelen küçük model daha hızlı yazıyor, denemelerde de daha az yanıldı
-        return "huihui_ai/qwen3.5-abliterated:4b" if model == IYI_MODEL else model
+        print(f"\n{G}Şu anki model kodda sık yanılıyor. Kod için daha büyük bir model var: yavaş yazar ama çok daha az yanılır.{N}")
+        secili = kod_modeli_indir() or secili
+    # Seçilmemişse kodu USB ile gelen küçük model yazar
+    return secili or ("huihui_ai/qwen3.5-abliterated:4b" if model == IYI_MODEL else model)
 
 
 def kod_modeli_indir():
-    ad = KOD_MODELI
     if not kalici_mi():
         print(f"{S}Bunun için kalıcı modda açman lazım; canlı modda RAM'e sığmaz ve kapatınca silinir.{N}")
-        return
-    if evet(f"Kod için daha becerikli bir model: {ad}, 4,7 GB, ücretsiz, bir kere iner. İndireyim mi? [e/h] ") \
-            and subprocess.run(["ollama", "pull", ad]).returncode == 0:
-        os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
-        with open(os.path.dirname(KAYIT) + "/kod-modeli", "w", encoding="utf-8") as f:
-            f.write(ad)
-        print(f"{Y}Tamam, kodları artık bu model yazacak.{N}")
+        return None
+    ad, boy = (KOD_MODELI, 9) if ram_gb() > 13 else (KUCUK_KOD_MODELI, 4.7)
+    if shutil.disk_usage("/").free < (boy + 2) * 1024**3:
+        print(f"{S}Yer yetmiyor: {boy + 2:.0f} GB boş yer lazım.{N}")
+        return None
+    if not evet(f"Kod modeli: {ad}, {boy} GB, ücretsiz, sansürsüz, bir kere iner. İndireyim mi? [e/h] "):
+        return None
+    if subprocess.run(["ollama", "pull", ad]).returncode:
+        print(f"{S}İnmedi. 'kod modeli' yazınca kaldığı yerden devam eder.{N}")
+        return None
+    os.makedirs(os.path.dirname(KAYIT), exist_ok=True)
+    with open(os.path.dirname(KAYIT) + "/kod-modeli", "w", encoding="utf-8") as f:
+        f.write(ad)
+    print(f"{Y}Tamam, kodları artık bu model yazacak.{N}")
+    if ad == KOD_MODELI and any(m == KUCUK_KOD_MODELI for m in bekle()) and evet("Eski kod modeli (7b) artık gerekmiyor, silip 4,7 GB yer açayım mı? [e/h] "):
+        subprocess.run(["ollama", "rm", KUCUK_KOD_MODELI])
+    return ad
+
+
+def yer_ac(model):
+    """İki büyük model birden RAM'e sığmaz: istenenden başkasını bellekten çıkarır (diskten silmez)."""
+    try:
+        with istek("/api/ps", sure=5) as c:
+            acik = [m["name"] for m in json.load(c).get("models", [])]
+        for ad in acik:
+            if ad.lower() != model.lower():
+                istek("/api/generate", {"model": ad, "keep_alive": 0}, 60).close()
+    except (OSError, ValueError, KeyError):
+        pass
 
 
 IYI_MODEL = "huihui_ai/gemma-4-abliterated:latest"
@@ -1061,11 +1093,12 @@ def dusunur(model):
 
 def kod_sor(model, mesaj, yazi, kacinci=0):
     """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor. Tekrara giren cevabı kesip yeniden ister."""
+    yer_ac(model)
     for isi in (0.2, 0.5, 0.8, 0.9, 1.0)[kacinci:kacinci + 3]:  # aynı hataya saplanmasın diye her denemede biraz daha farklı yazar
         metin, bakilan, takildi, fikir = "", 0, False, ""
         dusun = dusunur(model)
         with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": True, "think": dusun,
-                                                 "options": {"temperature": isi, "num_predict": 14000 if dusun else 5000, "num_ctx": 24576 if dusun else 16384}}, 1800) as c:
+                                                 "options": {"temperature": isi, "num_predict": 14000 if dusun else 5000, "num_ctx": 24576 if dusun else 12288 if ":14b" in model else 16384}}, 3600) as c:
             for satir in c:
                 if not satir.strip():
                     continue
