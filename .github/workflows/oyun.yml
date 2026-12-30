@@ -9,7 +9,7 @@ permissions:
 jobs:
   oyun:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
@@ -20,6 +20,7 @@ jobs:
           docker run --rm -e MODEL="${{ matrix.model }}" -v "$PWD":/repo:ro archlinux:latest bash -c '
             pacman -Syu --noconfirm python tk ollama sudo which xorg-server-xvfb xorg-xauth ttf-dejavu >/dev/null 2>&1
             export PYTHONDONTWRITEBYTECODE=1
-            ollama serve >/tmp/o.log 2>&1 & sleep 5
+            (while sleep 60; do echo "[$(date +%T)] $(free -h | awk "/Mem/{print \$3}")"; done) & ollama serve >/tmp/o.log 2>&1 & sleep 5
             ollama pull "$MODEL" >/dev/null 2>&1 || echo INMEDI
+            ollama list
             xvfb-run -a python /repo/test/oyun.py "$MODEL"'

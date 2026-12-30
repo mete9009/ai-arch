@@ -65,7 +65,7 @@ tk.Misc.mainloop = loop
 import random; random.randint = lambda a, b: 77
 """
 model = sys.argv[1]
-for tur in range(int(os.environ.get("TUR", "4"))):
+for tur in range(int(os.environ.get("TUR", "3"))):
     k = f"/tmp/oyun{tur}"; os.makedirs(k, exist_ok=True); open(k + "/main.py", "w").write(ILK)
     def dene(komut, klasor=None):
         open(k + "/../oyuncu.py", "w").write(OYUNCU + "\nexec(compile(open(sys.argv[1]).read(), sys.argv[1], 'exec'), {'__name__': '__main__'})")

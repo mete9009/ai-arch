@@ -934,12 +934,20 @@ def tekrarda(yazi):
     return len(yazi) > 700 and (not yazi[-400:].strip() or bool(son.strip()) and yazi[-3000:].count(son) >= 4)
 
 
+def dusunur(model):
+    """Kod yazmadan önce düşünsün mü: yavaşlatır ama çok daha az yanılır. gpt-oss düşünme seviyesi ister."""
+    if os.environ.get("AI_DUSUN") == "0" or "coder" in model:
+        return False
+    return "medium" if "gpt-oss" in model else True
+
+
 def kod_sor(model, mesaj, yazi, kacinci=0):
     """Kodu düz yazı olarak ister: JSON kalıbı küçük modellerin tırnaklarını bozuyor. Tekrara giren cevabı kesip yeniden ister."""
     for isi in (0.2, 0.5, 0.8, 0.9, 1.0)[kacinci:kacinci + 3]:  # aynı hataya saplanmasın diye her denemede biraz daha farklı yazar
-        metin, bakilan, takildi = "", 0, False
-        with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": True, "think": False,
-                                                 "options": {"temperature": isi, "num_predict": 5000, "num_ctx": 16384}}, 600) as c:
+        metin, bakilan, takildi, fikir = "", 0, False, ""
+        dusun = dusunur(model)
+        with Bekliyor(yazi), istek("/api/chat", {"model": model, "messages": mesaj, "stream": True, "think": dusun,
+                                                 "options": {"temperature": isi, "num_predict": 14000 if dusun else 5000, "num_ctx": 24576 if dusun else 16384}}, 1800) as c:
             for satir in c:
                 if not satir.strip():
                     continue
@@ -947,8 +955,9 @@ def kod_sor(model, mesaj, yazi, kacinci=0):
                 if "error" in m:
                     raise RuntimeError(str(m["error"])[:300])
                 metin += m.get("message", {}).get("content", "")
-                if len(metin) - bakilan > 200:
-                    bakilan, takildi = len(metin), tekrarda(metin)
+                fikir += m.get("message", {}).get("thinking") or ""
+                if len(metin) + len(fikir) - bakilan > 200:
+                    bakilan, takildi = len(metin) + len(fikir), tekrarda(metin or fikir)
                     if takildi:
                         break
         if takildi:
