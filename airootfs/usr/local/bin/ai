@@ -1021,7 +1021,7 @@ def kod(model, gecmis, soru, klasor=None):
             if not re.fullmatch(r"\w[\w.-]*\.(py|php|html|css|js|json|txt|md|sql|csv)", ad):
                 continue
             adlar.append(ad)
-            for metin in (d["icerik"], d["icerik"].translate(str.maketrans("’‘“”", "''\"\""))):
+            for metin in (d["icerik"].translate(str.maketrans("’‘“”", "''\"\"")), d["icerik"]):
                 with open(f"{klasor}/{ad}", "w", encoding="utf-8") as f:
                     f.write(metin.rstrip() + "\n")
                 bozuk = denet(f"{klasor}/{ad}", ad)
